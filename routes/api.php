@@ -76,6 +76,8 @@ Route::prefix('v1/admin')->name('admin.')->group(function () {
         Route::delete('settings/og-image', [SettingsController::class, 'deleteOgImage'])->name('settings.og-image.destroy');
         Route::post('settings/logo', [SettingsController::class, 'uploadLogo'])->name('settings.logo.store');
         Route::delete('settings/logo', [SettingsController::class, 'deleteLogo'])->name('settings.logo.destroy');
+        Route::post('settings/favicon', [SettingsController::class, 'uploadFavicon'])->name('settings.favicon.store');
+        Route::delete('settings/favicon', [SettingsController::class, 'deleteFavicon'])->name('settings.favicon.destroy');
 
         Route::post('categories/reorder', [CategoryController::class, 'reorder'])->name('categories.reorder');
         Route::post('categories/{category}/media/{collection}', [CategoryController::class, 'uploadMedia'])->whereNumber('category')->whereIn('collection', ['image', 'banner'])->name('categories.media.store');

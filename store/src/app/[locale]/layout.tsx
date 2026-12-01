@@ -42,6 +42,7 @@ export const dynamicParams = false;
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
   const site = await getSite(locale);
+  const favicon = site.brand?.favicon;
 
   return {
     // The site's origin, not /az or /ru: relative addresses (the default share picture) are from the root.
@@ -70,12 +71,13 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
           : {}),
       },
     },
+    // The icon uploaded in Settings → Brand, else the neutral one in public/.
     icons: {
       icon: [
-        { url: "/favicon.ico", sizes: "48x48" },
-        { url: "/icon.png", type: "image/png", sizes: "192x192" },
+        favicon ? { url: favicon.small, type: "image/png", sizes: "48x48" } : { url: "/favicon.ico", sizes: "48x48" },
+        { url: favicon?.icon ?? "/icon.png", type: "image/png", sizes: "192x192" },
       ],
-      apple: { url: "/apple-icon.png", sizes: "180x180" },
+      apple: { url: favicon?.apple ?? "/apple-icon.png", sizes: "180x180" },
     },
   };
 }

@@ -173,11 +173,18 @@ export interface Settings {
     og_image: MediaFile | null;
     /** The logo for the storefront and the panel; null: the one that ships with the code. */
     logo: MediaFile | null;
+    /** The browser tab's and home screen's icon; null: the neutral one that ships with the code. */
+    favicon: MediaFile | null;
     storefront_url: string;
 }
 
 /** GET /brand (public): the panel's name (APP_NAME) and logo; logo null: the round mark `public/logo.png` and the name. */
-export type Brand = { name: string; logo: { url: string; width: number; height: number } | null };
+export type Brand = {
+    name: string;
+    logo: { url: string; width: number; height: number } | null;
+    /** The uploaded icon's sizes; null (or missing in an older answer): public/favicon.ico, icon.png, apple-icon.png. */
+    favicon?: { small: string; icon: string; apple: string } | null;
+};
 
 /**
  * A storefront page that gathers products (category, occasion, recipient collection): texts and slug in both

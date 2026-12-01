@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ImageIcon, PaletteIcon, TriangleAlertIcon } from "lucide-react";
+import { AppWindowIcon, ImageIcon, PaletteIcon, TriangleAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ColorField } from "@/components/color-field";
 import type { FieldErrors } from "@/components/form-fields";
@@ -34,6 +34,38 @@ export function LogoSection({ logo }: { logo: Settings["logo"] }) {
         onRemove={async () => {
           await api("/settings/logo", { method: "DELETE" });
           queryClient.setQueryData<Settings>(["settings"], (current) => current && { ...current, logo: null });
+          refresh();
+        }}
+      />
+    </SettingsSection>
+  );
+}
+
+/**
+ * The icon of the site's and the panel's browser tab and of a phone's home screen: uploaded at once, cut square from
+ * the middle. Also the round mark beside the shop's name where there is no logo.
+ */
+export function FaviconSection({ favicon }: { favicon: Settings["favicon"] }) {
+  const t = useTranslations("settings");
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["brand"] });
+
+  return (
+    <SettingsSection icon={AppWindowIcon} title={t("favicon")} description={t("faviconHint")} className="sm:grid-cols-1">
+      <ImageUpload<{ data: Settings }>
+        image={favicon}
+        endpoint="/settings/favicon"
+        preview="icon"
+        aspect="aspect-square"
+        side
+        hint={t("faviconSize")}
+        onUploaded={({ data }) => {
+          queryClient.setQueryData(["settings"], data);
+          refresh();
+        }}
+        onRemove={async () => {
+          await api("/settings/favicon", { method: "DELETE" });
+          queryClient.setQueryData<Settings>(["settings"], (current) => current && { ...current, favicon: null });
           refresh();
         }}
       />

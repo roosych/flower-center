@@ -19,18 +19,19 @@ const geistMono = Geist_Mono({
 
 /** The tab's title: "Settings · <APP_NAME>", the name from the API's config. */
 export async function generateMetadata(): Promise<Metadata> {
-    const { name } = await getBrand();
+    const { name, favicon } = await getBrand();
 
     return {
         title: { default: name, template: `%s · ${name}` },
         // The admin panel is never indexed; the storefront is what search engines see.
         robots: { index: false, follow: false },
+        // The icon uploaded in Settings → Brand, else the neutral one in public/.
         icons: {
             icon: [
-                { url: "/favicon.ico", sizes: "48x48" },
-                { url: "/icon.png", type: "image/png", sizes: "192x192" },
+                favicon ? { url: favicon.small, type: "image/png", sizes: "48x48" } : { url: "/favicon.ico", sizes: "48x48" },
+                { url: favicon?.icon ?? "/icon.png", type: "image/png", sizes: "192x192" },
             ],
-            apple: { url: "/apple-icon.png", sizes: "180x180" },
+            apple: { url: favicon?.apple ?? "/apple-icon.png", sizes: "180x180" },
         },
     };
 }

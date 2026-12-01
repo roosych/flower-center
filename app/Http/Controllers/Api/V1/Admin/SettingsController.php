@@ -75,24 +75,47 @@ class SettingsController extends Controller
         return response()->noContent();
     }
 
+    /** The site's and the panel's icon (the browser's tab, a phone's home screen): square, PNG, WebP or JPEG. */
+    public function uploadFavicon(Request $request, SiteSettings $settings): JsonResponse
+    {
+        Gate::authorize(Permission::SettingsManage->value);
+        $request->validate(['image' => ['required', 'image', 'mimes:png,webp,jpeg', 'max:2048', 'dimensions:min_width=180,min_height=180']]);
+
+        $settings->brandRecord()->addMediaFromRequest('image')->toMediaCollection('favicon');
+        activity()->performedOn($settings->brandRecord())->event('updated')->log('favicon');
+
+        return $this->respond($settings);
+    }
+
+    public function deleteFavicon(SiteSettings $settings): Response
+    {
+        Gate::authorize(Permission::SettingsManage->value);
+        $settings->brandRecord()->clearMediaCollection('favicon');
+        activity()->performedOn($settings->brandRecord())->event('updated')->log('favicon');
+
+        return response()->noContent();
+    }
+
     /**
-     * The panel's name (APP_NAME: the tab's title, the logo's alt) and the logo, before sign-in too (both are on the
-     * storefront anyway).
+     * The panel's name (APP_NAME: the tab's title, the logo's alt), the logo and the icon, before sign-in too (all are
+     * on the storefront anyway).
      */
     public function brand(SiteSettings $settings): JsonResponse
     {
-        return response()->json(['data' => ['name' => config('app.name'), 'logo' => $settings->logo()]]);
+        return response()->json(['data' => ['name' => config('app.name'), 'logo' => $settings->logo(), 'favicon' => $settings->favicon()]]);
     }
 
     private function respond(SiteSettings $settings): JsonResponse
     {
         $image = $settings->seoRecord()->getFirstMedia('og_image');
         $logo = $settings->brandRecord()->getFirstMedia('logo');
+        $favicon = $settings->brandRecord()->getFirstMedia('favicon');
 
         return response()->json(['data' => [
             ...$settings->all(),
             'og_image' => $image ? new MediaResource($image) : null,
             'logo' => $logo ? new MediaResource($logo) : null,
+            'favicon' => $favicon ? new MediaResource($favicon) : null,
             // For previews of storefront addresses in the panel.
             'storefront_url' => rtrim((string) config('app.storefront_url'), '/'),
         ]]);

@@ -143,8 +143,13 @@ export type Site = {
     address: string | null;
     working_hours: string | null;
   };
-  /** The logo uploaded in the panel (null: the round mark `public/icon.png` and the shop's name) and the accent colour with the text that reads on it. Optional: an older cached answer. */
-  brand?: { logo: { url: string; width: number; height: number } | null; accent: string; accent_ink: string };
+  /** The logo uploaded in the panel (null: the icon and the shop's name); `favicon`: the uploaded icon's sizes (null: `public/`) and the accent colour with the text that reads on it. Optional: an older cached answer. */
+  brand?: {
+    logo: { url: string; width: number; height: number } | null;
+    favicon?: { small: string; icon: string; apple: string } | null;
+    accent: string;
+    accent_ink: string;
+  };
   /** The bar on top: its colour and the text colour that reads on it, both from the panel's settings. */
   announcement: { text: string; link: string | null; color: string; text_color: string } | null;
   /** Under the price of flowers (not add-ons): made by hand, may differ from the photo; null: none. `?`: a cached answer from before. */

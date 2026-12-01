@@ -177,6 +177,19 @@ class SiteSettings
         ] : null;
     }
 
+    /**
+     * The uploaded icon in the sizes a page links (tab 48, Android 192, iPhone 180); null: the neutral icons that
+     * ship with the storefront and the panel (public/).
+     *
+     * @return array{small: string, icon: string, apple: string}|null
+     */
+    public function favicon(): ?array
+    {
+        $media = Setting::query()->where('key', 'brand')->first()?->getFirstMedia('favicon');
+
+        return $media ? ['small' => $media->getUrl('small'), 'icon' => $media->getUrl('icon'), 'apple' => $media->getUrl('apple')] : null;
+    }
+
     /** The "seo" row, created on first use, which holds the default share image. */
     public function seoRecord(): Setting
     {

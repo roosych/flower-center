@@ -103,6 +103,34 @@ class SettingsTest extends TestCase
         $this->getJson('/api/v1/admin/brand')->assertJsonPath('data.logo', null);
     }
 
+    public function test_the_icon_upload_goes_to_the_storefront_and_the_panel_in_its_sizes(): void
+    {
+        Storage::fake('public');
+        $this->getJson('/api/v1/admin/brand')->assertJsonPath('data.favicon', null);
+        $this->getJson('/api/v1/store/site')->assertJsonPath('data.brand.favicon', null);
+
+        $this->actingAsStaff(Permission::UsersView);
+        $this->post('/api/v1/admin/settings/favicon', ['image' => UploadedFile::fake()->image('icon.png', 512, 512)], ['Accept' => 'application/json'])->assertForbidden();
+
+        $this->actingAsSuperAdmin();
+        $this->post('/api/v1/admin/settings/favicon', ['image' => UploadedFile::fake()->image('small.png', 64, 64)], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('image');
+        // Not square: cut from the middle.
+        $this->post('/api/v1/admin/settings/favicon', ['image' => UploadedFile::fake()->image('icon.png', 800, 500)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['data' => ['favicon' => ['url', 'conversions' => ['small', 'icon', 'apple']]]]);
+
+        $favicon = $this->getJson('/api/v1/store/site')->json('data.brand.favicon');
+        $this->getJson('/api/v1/admin/brand')->assertJsonPath('data.favicon', $favicon);
+        foreach (['small' => 48, 'icon' => 192, 'apple' => 180] as $size => $px) {
+            $this->assertStringEndsWith('.png', $favicon[$size]);
+            $path = Storage::disk('public')->path(str($favicon[$size])->after('/storage/')->toString());
+            $this->assertSame([$px, $px], array_slice(getimagesize($path), 0, 2));
+        }
+
+        $this->deleteJson('/api/v1/admin/settings/favicon')->assertNoContent();
+        $this->getJson('/api/v1/store/site')->assertJsonPath('data.brand.favicon', null);
+    }
+
     public function test_accent_colour(): void
     {
         $this->getJson('/api/v1/store/site')

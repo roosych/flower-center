@@ -49,5 +49,16 @@ class Setting extends Model implements HasMedia
             ->registerMediaConversions(function (?Media $media = null) {
                 $this->addMediaConversion('site')->fit(Fit::Max, 1600, 400)->format('webp')->quality(90)->nonQueued();
             });
+
+        // The icon of the browser's tab and of a phone's home screen (and the round mark beside the name where there
+        // is no logo): square, cut from the middle of what was uploaded, PNG in the sizes browsers ask for.
+        $this->addMediaCollection('favicon')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/png', 'image/webp', 'image/jpeg'])
+            ->registerMediaConversions(function (?Media $media = null) {
+                $this->addMediaConversion('small')->fit(Fit::Crop, 48, 48)->format('png')->nonQueued();
+                $this->addMediaConversion('icon')->fit(Fit::Crop, 192, 192)->format('png')->nonQueued();
+                $this->addMediaConversion('apple')->fit(Fit::Crop, 180, 180)->format('png')->nonQueued();
+            });
     }
 }

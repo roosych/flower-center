@@ -45,6 +45,8 @@ class SiteController extends Controller
             // The logo (null: the one that ships with the storefront) and the accent colour with the text that reads on it.
             'brand' => [
                 'logo' => $settings->logo(),
+                // The tab's and home screen's icon in its sizes; null: the storefront's own (public/).
+                'favicon' => $settings->favicon(),
                 'accent' => $settings->group('brand')['accent_color'],
                 'accent_ink' => Colors::textOn($settings->group('brand')['accent_color']),
             ],

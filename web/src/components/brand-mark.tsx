@@ -21,9 +21,11 @@ export function useBrandName(): string {
   return useBrand().data?.name ?? FALLBACK_NAME;
 }
 
-/** The round mark alone (a flower in a circle, no name on it): where the whole logo does not fit, the collapsed sidebar. */
+/** The mark alone (the uploaded icon, else a flower in a circle): where the whole logo does not fit, the collapsed sidebar. */
 export function BrandMark({ className }: { className?: string }) {
-  return <img src="/logo.png" alt={useBrandName()} width={256} height={256} className={cn("size-8 shrink-0 object-contain", className)} />;
+  const { data } = useBrand();
+
+  return <img src={data?.favicon?.icon ?? "/logo.png"} alt={data?.name ?? FALLBACK_NAME} width={256} height={256} className={cn("size-8 shrink-0 rounded-md object-contain", className)} />;
 }
 
 /** The whole logo: the one uploaded in Settings → Brand, otherwise the round mark and the panel's name (APP_NAME). */
@@ -35,7 +37,7 @@ export function BrandLogo({ className }: { className?: string }) {
   if (!data?.logo) {
     return (
       <span className={cn("flex h-10 items-center gap-2", className)}>
-        <img src="/logo.png" alt="" width={256} height={256} className="size-9 shrink-0 object-contain" />
+        <img src={data?.favicon?.icon ?? "/logo.png"} alt="" width={256} height={256} className="size-9 shrink-0 rounded-md object-contain" />
         <span className="truncate font-semibold">{name}</span>
       </span>
     );

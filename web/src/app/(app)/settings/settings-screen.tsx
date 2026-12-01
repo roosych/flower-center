@@ -14,7 +14,7 @@ import { SeoPreview } from "@/components/seo-preview";
 import { SettingsSection } from "@/components/settings-section";
 import { TranslatableField } from "@/components/translatable-field";
 import { AnnouncementSection, PhotoNoteSection } from "./marketing-sections";
-import { AccentSection, LogoSection } from "./brand-sections";
+import { AccentSection, FaviconSection, LogoSection } from "./brand-sections";
 import { TrackingSections } from "./tracking-sections";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -207,6 +207,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             {tab === "brand" && (
                 <>
                     <LogoSection logo={settings.logo} />
+                    <FaviconSection favicon={settings.favicon} />
                     <AccentSection value={brand} onChange={(patch) => setBrand((b) => ({ ...b, ...patch }))} errors={errors} />
                 </>
             )}
