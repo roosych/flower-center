@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+/*
+ * The storefront's look (owner's choice 2026-11-26): Yandex Flowers' general style — a light grey page, white cards
+ * with large rounding — and one juicy raspberry for the main action and sale prices (as the big flower shops
+ * do: Flowwow, Florist.ru, AzaliaNow). Olive, from the logo's leaves, stays for the quiet touches.
+ */
+:root {
+  --page: #f1f1f1;
+  --surface: #ffffff;
+  --ink: #1f1f1f;
+  --muted: #6f6f6f;
+  --line: #e3e3e3;
+  --chip: #f1f1f1;
+  --chip-hover: #e5e5e5;
+  /* The accent comes from the panel (Settings → Brand) as --primary and --primary-ink on <html>; the rest follows it. */
+  --primary: #e0195f;
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, black);
+  --primary-ink: #ffffff;
+  --accent: var(--primary);
+  --accent-soft: color-mix(in srgb, var(--primary) 12%, white);
+  --olive: #6b7444;
+  --olive-soft: #e9ecdc;
+}
+
+/* A little larger than the browser's 16px: everything sized in rem grows with it. */
+html {
+  font-size: 17px;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+  --color-chip-hover: var(--chip-hover);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-olive: var(--olive);
+  --color-olive-soft: var(--olive-soft);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+  --radius-card: 1.5rem;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* Rails scroll sideways without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* A story's bar on top fills up while its slide is shown (components/stories.tsx). */
+@keyframes story-bar {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/*
+ * Motion (2026-11-29): short and quiet — a window rises into place, the cart's count jumps when something is added,
+ * a pressed button gives a little. Entrances are keyframes with `backwards` fill (they leave nothing behind, so the
+ * exit transitions on data-[ending-style] still work); used as `motion-safe:animate-*`.
+ */
+@theme {
+  --animate-fade-in: fade-in 200ms ease-out backwards;
+  --animate-pop-in: pop-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  --animate-sheet-in: sheet-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  --animate-rise-in: rise-in 220ms ease-out backwards;
+  --animate-bump: bump 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-tick: tick 220ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(40%);
+      opacity: 0;
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes bump {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(1.22);
+    }
+  }
+  @keyframes tick {
+    from {
+      opacity: 0;
+      transform: translateY(40%);
+    }
+  }
+}
+
+/* A text page's Markdown (delivery, about, policies): a readable measure and rhythm in the site's fonts. */
+@utility page-prose {
+  max-width: 68ch;
+  line-height: 1.7;
+
+  & > * + * {
+    margin-top: 1rem;
+  }
+  & h2 {
+    margin-top: 2rem;
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  & h3 {
+    margin-top: 1.5rem;
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  & > h2:first-child,
+  & > h3:first-child {
+    margin-top: 0;
+  }
+  & ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  & ol {
+    list-style: decimal;
+    padding-left: 1.4rem;
+  }
+  & li + li {
+    margin-top: 0.35rem;
+  }
+  & li::marker {
+    color: var(--olive);
+  }
+  & a {
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  & strong {
+    font-weight: 700;
+  }
+  & blockquote {
+    border-left: 3px solid var(--olive-soft);
+    padding-left: 1rem;
+    color: var(--muted);
+  }
+  & hr {
+    margin: 2rem 0;
+    border-color: var(--line);
+  }
+}
+
+/* A button that gives a little under the finger or the mouse. */
+@utility press {
+  transition-property: color, background-color, box-shadow, opacity, scale;
+  transition-duration: 150ms;
+  &:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+
+/*
+ * "Reduce motion" in the phone's or computer's settings: transitions become instant (Base UI still sees them end).
+ * Animations are motion-safe where used; the story bar keeps running — it is the slide's timer, not decoration.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+  }
+}

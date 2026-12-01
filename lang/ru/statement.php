@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Акт сверки взаиморасчётов',
+    'period' => 'за период с :from по :to',
+    'seller' => 'Поставщик',
+    'buyer' => 'Покупатель',
+    'voen' => 'VÖEN',
+    'date' => 'Дата',
+    'document' => 'Документ',
+    'debit' => 'Отгружено',
+    'credit' => 'Оплачено',
+    'balance' => 'Сальдо',
+    'opening' => 'Сальдо на начало периода',
+    'turnover' => 'Обороты за период',
+    'closing' => 'Сальдо на конец периода',
+    'order_line' => 'Накладная № :number',
+    'payment' => 'Оплата',
+    'for_order' => 'за заказ № :number',
+    'result_debt' => 'Задолженность :buyer перед :seller на :date составляет :sum.',
+    'result_advance' => 'Задолженность :seller перед :buyer (переплата) на :date составляет :sum.',
+    'result_none' => 'На :date задолженности нет.',
+    'from_seller' => 'От поставщика',
+    'from_buyer' => 'От покупателя',
+    'signature' => 'подпись, ФИО',
+    'stamp' => 'М.П.',
+    'empty' => 'За период движений не было.',
+];

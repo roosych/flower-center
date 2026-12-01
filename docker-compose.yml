@@ -1,0 +1,85 @@
+x-php: &php
+  image: flowers-app
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: dev
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  volumes:
+    - ./:/var/www/html
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *php
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "${APP_PORT:-8090}:80"
+    volumes:
+      - ./:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  queue:
+    <<: *php
+    # --timeout stays below the queue's retry_after (90s), or a slow job runs twice (two Telegram messages).
+    command: php artisan queue:work --tries=4 --backoff=10,60,300 --timeout=75 --max-time=3600
+    depends_on:
+      - app
+
+  scheduler:
+    <<: *php
+    command: php artisan schedule:work
+    depends_on:
+      - app
+
+  postgres:
+    # PostGIS: delivery zones (radius now, polygons later).
+    image: postgis/postgis:18-3.6-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-flowers}
+      POSTGRES_USER: ${DB_USERNAME:-flowers}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    ports:
+      - "${DB_FORWARD_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-flowers} -d ${DB_DATABASE:-flowers}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory-policy noeviction
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "${MAILPIT_PORT:-8026}:8025"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

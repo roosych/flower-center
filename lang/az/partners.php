@@ -1,0 +1,36 @@
+<?php
+
+return [
+    'code_wait' => 'Yeni kodu :seconds san. sonra istəyə bilərsiniz.',
+    'code_too_many' => 'Bu nömrəyə çox kod göndərilib. Bir saatdan sonra cəhd edin.',
+    'code_too_many_today' => 'Bu nömrəyə bir gündə çox kod göndərilib. Sabah cəhd edin.',
+    'code_expired' => 'Kodun vaxtı keçib — yenisini istəyin.',
+    'code_attempts' => 'Çox səhv cəhd — yeni kod istəyin.',
+    'code_wrong' => 'Kod səhvdir.',
+    'blocked' => 'Bu nömrə üçün giriş bağlıdır. Bizimlə əlaqə saxlayın.',
+    'signup_expired' => 'Qeydiyyat vaxtı bitdi — nömrə ilə yenidən daxil olun.',
+    'phone_taken' => 'Bu nömrə artıq qeydiyyatdadır.',
+    'not_pending' => 'Bu müraciət deyil: tərəfdaş artıq təsdiqlənib və ya bloklanıb.',
+    'not_blocked' => 'Tərəfdaş bloklanmayıb.',
+    'not_active' => 'Topdan sifariş yalnız fəal tərəfdaş üçündür (müraciət və ya bloklanmış deyil).',
+    'packing' => 'Tərəfdaşlar üçün — :min əd.-dən, :step əd. ilə.',
+    'payment_too_much' => 'Borcdan çoxdur: tərəfdaşın borcu :sum ₼.',
+    'group_in_use' => 'Qrupda tərəfdaşlar var — əvvəlcə onları başqa qrupa keçirin.',
+    'reject_only_pending' => 'Yalnız müraciəti rədd etmək olar. Fəal tərəfdaşı bloklayın.',
+    'fields' => [
+        'name' => 'ad',
+        'voen' => 'VÖEN',
+        'owner_name' => 'sahibin adı',
+        'owner_phone' => 'sahibin telefonu',
+        'price_group_id' => 'qiymət qrupu',
+        'credit_limit' => 'borc limiti',
+        'payment_days' => 'ödəniş müddəti',
+        'amount' => 'məbləğ',
+        'discount_percent' => 'endirim',
+    ],
+    'sms' => [
+        'code' => 'Kod :code. Heç kimə deməyin.',
+        'invited' => '«:name» tərəfdaş kimi qoşuldu. Bu nömrə ilə tətbiqə daxil olun.',
+        'approved' => '«:name» müraciəti təsdiqləndi. Topdan qiymətlər artıq açıqdır.',
+    ],
+];

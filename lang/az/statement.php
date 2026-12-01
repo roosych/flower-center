@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Qarşılıqlı hesablaşmaların üzləşmə aktı',
+    'period' => ':from - :to dövrü üzrə',
+    'seller' => 'Satıcı',
+    'buyer' => 'Alıcı',
+    'voen' => 'VÖEN',
+    'date' => 'Tarix',
+    'document' => 'Sənəd',
+    'debit' => 'Təhvil verilib',
+    'credit' => 'Ödənilib',
+    'balance' => 'Saldo',
+    'opening' => 'Dövrün əvvəlinə saldo',
+    'turnover' => 'Dövr üzrə dövriyyə',
+    'closing' => 'Dövrün sonuna saldo',
+    'order_line' => 'Qaimə № :number',
+    'payment' => 'Ödəniş',
+    'for_order' => '№ :number sifariş üçün',
+    'result_debt' => ':date tarixinə :buyer-in :seller qarşısında borcu :sum təşkil edir.',
+    'result_advance' => ':date tarixinə :seller-in :buyer qarşısında borcu (artıq ödəniş) :sum təşkil edir.',
+    'result_none' => ':date tarixinə borc yoxdur.',
+    'from_seller' => 'Satıcı tərəfindən',
+    'from_buyer' => 'Alıcı tərəfindən',
+    'signature' => 'imza, ad soyad',
+    'stamp' => 'M.Y.',
+    'empty' => 'Dövr ərzində hərəkət olmayıb.',
+];
