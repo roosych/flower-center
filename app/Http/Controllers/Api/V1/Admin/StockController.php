@@ -16,6 +16,7 @@ use App\Models\StockDocument;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Support\Stock\StockLedger;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class StockController extends Controller
         $items = QueryBuilder::for($this->withQuantities(StockItem::query()))
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $q, $value) => $q->where(fn (Builder $w) => $w
-                    ->where('name', 'ilike', '%'.trim((string) $value).'%')->orWhere('sku', 'ilike', '%'.trim((string) $value).'%'))),
+                    ->where('name', 'ilike', TextSearch::like(TextSearch::typed($value)))->orWhere('sku', 'ilike', TextSearch::like(TextSearch::typed($value)))))->delimiter(''),
                 AllowedFilter::exact('kind'),
                 AllowedFilter::callback('status', fn (Builder $q, $value) => match ($value) {
                     'hidden' => $q->where('is_active', false),

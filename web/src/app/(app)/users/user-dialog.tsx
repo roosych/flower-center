@@ -17,8 +17,12 @@ import { LOCALES, LOCALE_NAMES, type Locale } from "@/i18n/config";
 import { ApiError, api } from "@/lib/api/client";
 import type { Role, User } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+import { UserAccessPanel } from "./user-access";
 
-/** Adds a staff member or changes one: contacts, sign-in, roles, and (for a super admin) full access. */
+/**
+ * Adds a staff member (they get an invitation by email) or changes one: contacts, sign-in, roles, and (for a super
+ * admin) full access. Passwords are never set here.
+ */
 export function UserDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const t = useTranslations("users");
   const tc = useTranslations("common");
@@ -34,7 +38,6 @@ export function UserDialog({ user, onClose }: { user: User | null; onClose: () =
     phone: user?.phone ?? "",
     telegram_id: user?.telegram_id ? String(user.telegram_id) : "",
     locale: (user?.locale ?? "ru") as Locale,
-    password: "",
     is_active: user?.is_active ?? true,
     is_super_admin: user?.is_super_admin ?? false,
     roles: user?.roles?.map((role) => role.id) ?? [],
@@ -46,16 +49,17 @@ export function UserDialog({ user, onClose }: { user: User | null; onClose: () =
     mutationFn: () => {
       const body: Record<string, unknown> = {
         name: form.name,
-        email: form.email,
         phone: orNull(form.phone),
         telegram_id: orNull(form.telegram_id.trim()),
         locale: form.locale,
         is_active: form.is_active,
       };
-      if (form.password || !user) body.password = form.password;
       // Only a super admin may hand out or take away full access; the API refuses it from anyone else.
       if (me?.is_super_admin) body.is_super_admin = form.is_super_admin;
       if (canPickRoles) body.roles = form.roles;
+
+      // The email is given once, when adding: the API refuses to change it.
+      if (!user) body.email = form.email;
 
       return user
         ? api(`/users/${user.id}`, { method: "PATCH", body: JSON.stringify(body) })
@@ -103,7 +107,18 @@ export function UserDialog({ user, onClose }: { user: User | null; onClose: () =
     >
       <FormSection title={t("person")} icon={UserRoundIcon}>
         <TextField label={t("name")} name="name" value={form.name} onChange={set("name")} errors={errors} required autoFocus className="sm:col-span-2" />
-        <TextField label={t("email")} name="email" type="email" value={form.email} onChange={set("email")} errors={errors} required autoComplete="off" />
+        <TextField
+          label={t("email")}
+          name="email"
+          type="email"
+          value={form.email}
+          onChange={set("email")}
+          errors={errors}
+          required={!user}
+          disabled={!!user}
+          autoComplete="off"
+          hint={user ? (user.invitation ? t("emailFixedInvited") : t("emailFixed")) : t("emailOnce")}
+        />
         <PhoneField label={t("phone")} name="phone" value={form.phone} onChange={set("phone")} errors={errors} />
         <SelectField
           label={t("locale")}
@@ -127,18 +142,8 @@ export function UserDialog({ user, onClose }: { user: User | null; onClose: () =
       </FormSection>
 
       <FormSection title={t("signIn")} icon={KeyRoundIcon}>
-        <TextField
-          label={user ? t("newPassword") : t("password")}
-          name="password"
-          type="password"
-          value={form.password}
-          onChange={set("password")}
-          errors={errors}
-          required={!user}
-          autoComplete="new-password"
-          hint={user ? t("newPasswordHint") : t("passwordHint")}
-          className="sm:col-span-2"
-        />
+        {/* Nobody sets a password for someone else: a new member is invited by email and sets their own. */}
+        {user && <UserAccessPanel user={user} />}
         {!isMe && (
           <ToggleList className="sm:col-span-2">
             <ToggleRow id="is_active" label={t("canSignIn")} description={t("canSignInHint")} checked={form.is_active} onChange={set("is_active")} />

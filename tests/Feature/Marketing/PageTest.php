@@ -67,4 +67,19 @@ class PageTest extends TestCase
         $this->postJson('/api/v1/admin/pages/reorder', ['ids' => $ids])->assertNoContent();
         $this->getJson('/api/v1/store/site?locale=ru')->assertJsonPath('data.pages.0.name', 'Условия заказа');
     }
+
+    public function test_a_page_is_shown_and_removed_from_the_site_and_footer(): void
+    {
+        $this->actingAsStaff(Permission::PagesManage);
+        $page = Page::query()->first();
+        $page->update(['is_active' => true]);
+        $slug = $page->getTranslation('slug', 'az');
+
+        $this->getJson("/api/v1/admin/pages/{$page->id}")->assertOk()->assertJsonPath('data.id', $page->id);
+        $this->getJson("/api/v1/store/pages/{$slug}?locale=az")->assertOk();
+
+        $this->deleteJson("/api/v1/admin/pages/{$page->id}")->assertNoContent();
+        $this->getJson("/api/v1/store/pages/{$slug}?locale=az")->assertNotFound();
+        $this->assertNotContains($page->id, array_column($this->getJson('/api/v1/store/site?locale=az')->json('data.pages') ?? [], 'id'));
+    }
 }

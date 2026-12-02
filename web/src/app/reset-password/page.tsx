@@ -7,13 +7,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("auth"))("newPasswordTitle") };
 }
 
-/** Where the link in the reset email lands: `?token=…&email=…` (ResetPasswordNotification on the API). */
-export default async function Page({ searchParams }: PageProps<"/reset-password">) {
-  const { token, email } = await searchParams;
-
+/** Where the link in the reset email lands: `#token=…&email=…` (ResetPasswordNotification on the API). */
+export default function Page() {
   return (
     <AuthShell>
-      <ResetPasswordForm token={typeof token === "string" ? token : ""} email={typeof email === "string" ? email : ""} />
+      <ResetPasswordForm />
     </AuthShell>
   );
 }

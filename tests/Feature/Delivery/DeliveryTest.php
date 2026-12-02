@@ -123,4 +123,59 @@ class DeliveryTest extends TestCase
         $this->postJson('/api/v1/admin/delivery/closures', ['date' => '2027-03-20'])->assertJsonValidationErrors('date');
         $this->getJson('/api/v1/admin/delivery/closures')->assertJsonPath('data.0.reason.az', 'Novruz');
     }
+
+    public function test_slots_are_changed_and_removed_and_stay_a_proper_window(): void
+    {
+        $this->actingAsStaff(Permission::DeliveryView, Permission::DeliveryManage);
+        $slot = DeliverySlot::create(['starts_at' => '10:00', 'ends_at' => '12:00', 'weekdays' => [1, 2, 3, 4, 5]]);
+
+        $this->patchJson("/api/v1/admin/delivery/slots/{$slot->id}", ['price' => 300, 'capacity' => 5])->assertOk()
+            ->assertJsonPath('data.price', 300)->assertJsonPath('data.capacity', 5)->assertJsonPath('data.starts_at', '10:00');
+        // Only one end sent: checked against the other one as saved.
+        $this->patchJson("/api/v1/admin/delivery/slots/{$slot->id}", ['ends_at' => '13:00'])->assertOk()->assertJsonPath('data.ends_at', '13:00');
+        $this->patchJson("/api/v1/admin/delivery/slots/{$slot->id}", ['starts_at' => '14:00'])->assertJsonValidationErrors('ends_at');
+        $this->patchJson("/api/v1/admin/delivery/slots/{$slot->id}", ['ends_at' => '09:00'])->assertJsonValidationErrors('ends_at');
+        $this->assertSame(['10:00', '13:00'], [$slot->fresh()->from(), $slot->fresh()->to()]);
+
+        $this->getJson('/api/v1/admin/delivery/slots')->assertOk()->assertJsonCount(1, 'data');
+        $this->deleteJson("/api/v1/admin/delivery/slots/{$slot->id}")->assertNoContent();
+        $this->getJson('/api/v1/admin/delivery/slots')->assertJsonCount(0, 'data');
+    }
+
+    public function test_zones_are_shown_changed_ordered_and_removed(): void
+    {
+        $this->actingAsStaff(Permission::DeliveryView, Permission::DeliveryManage);
+        $make = fn (string $name) => DeliveryZone::create(['name' => ['az' => $name], 'shape' => 'circle', 'center_lat' => self::CENTER[0], 'center_lng' => self::CENTER[1], 'radius_m' => 3000]);
+        $a = $make('A');
+        $b = $make('B');
+
+        $this->getJson("/api/v1/admin/delivery/zones/{$a->id}")->assertOk()->assertJsonPath('data.name.az', 'A')->assertJsonPath('data.radius_m', 3000);
+        // A circle stays a circle: a polygon is not taken without switching the shape.
+        $this->patchJson("/api/v1/admin/delivery/zones/{$a->id}", ['polygon' => [[49.8, 40.3], [49.9, 40.3], [49.9, 40.4]]])->assertJsonValidationErrors('polygon');
+        $this->patchJson("/api/v1/admin/delivery/zones/{$a->id}", ['radius_m' => 8000, 'price' => 700])->assertOk()->assertJsonPath('data.radius_m', 8000);
+        // The area follows the new radius: 6 km north is now inside.
+        $this->getJson('/api/v1/admin/delivery/zones/at?lat=40.424&lng=49.8352')->assertOk()->assertJsonPath('data.id', $a->id);
+
+        $this->postJson('/api/v1/admin/delivery/zones/reorder', ['ids' => [$b->id, $a->id]])->assertNoContent();
+        $this->getJson('/api/v1/admin/delivery/zones')->assertJsonPath('data.*.id', [$b->id, $a->id]);
+        $this->postJson('/api/v1/admin/delivery/zones/reorder', ['ids' => [$b->id]])->assertJsonValidationErrors('ids');
+
+        $this->deleteJson("/api/v1/admin/delivery/zones/{$b->id}")->assertNoContent();
+        $this->getJson("/api/v1/admin/delivery/zones/{$b->id}")->assertNotFound();
+    }
+
+    public function test_a_day_off_is_removed_and_the_schedule_shows_a_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 06:00:00', 'UTC'));
+        $this->actingAsStaff(Permission::DeliveryView, Permission::DeliveryManage);
+        DeliverySlot::create(['starts_at' => '14:00', 'ends_at' => '16:00', 'weekdays' => [1, 2, 3, 4, 5, 6, 7]]);
+        $closure = DeliveryClosure::create(['date' => '2026-12-05', 'reason' => ['az' => 'Bayram']]);
+
+        $this->getJson('/api/v1/admin/delivery/schedule?date=2026-12-05')->assertOk()->assertJsonPath('data.closed', true);
+        $this->getJson('/api/v1/admin/delivery/schedule?date=05.12.2026')->assertJsonValidationErrors('date');
+        $this->getJson('/api/v1/admin/delivery/schedule?date=2026-12-05&zone_id=999')->assertJsonValidationErrors('zone_id');
+
+        $this->deleteJson("/api/v1/admin/delivery/closures/{$closure->id}")->assertNoContent();
+        $this->getJson('/api/v1/admin/delivery/schedule?date=2026-12-05')->assertJsonPath('data.closed', false)->assertJsonPath('data.slots.0.available', true);
+    }
 }

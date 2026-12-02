@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Rules\AzPhone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 /** Creating (POST) or changing (PATCH: only the fields sent) a staff member. */
 class SaveUserRequest extends FormRequest
@@ -37,11 +36,16 @@ class SaveUserRequest extends FormRequest
 
         return [
             'name' => [$required, 'string', 'max:255'],
-            'email' => [$required, 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
+            // The sign-in and where every link goes: given when adding, never changed (by anyone — not in the profile either).
+            // A mistyped address of someone not yet joined: delete them and add again.
+            'email' => $creating
+                ? ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')]
+                : ['prohibited'],
             'phone' => ['sometimes', 'nullable', 'string', new AzPhone],
             // Their Telegram account's number (the bot tells it): bouquet photos from the staff group are taken from it.
             'telegram_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX, Rule::unique('users', 'telegram_id')->ignore($user)],
-            'password' => [$creating ? 'required' : 'nullable', 'string', Password::min(8)->letters()->numbers()],
+            // Nobody sets a password for someone else: a new member is invited by email, a forgotten one is reset by link.
+            'password' => ['prohibited'],
             'locale' => ['sometimes', Rule::enum(Locale::class)],
             'is_active' => ['sometimes', 'boolean'],
             'is_super_admin' => ['sometimes', 'boolean'],

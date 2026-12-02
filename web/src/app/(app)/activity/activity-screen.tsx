@@ -28,7 +28,7 @@ export function ActivityScreen() {
 
 /** Kinds of records the log knows by name (the API's morph map); others show as they are. */
 const SUBJECTS = ["user", "role", "setting", "category", "tag", "attribute", "product", "packaging", "delivery_zone", "delivery_slot", "payment_method", "order"] as const;
-const EVENTS = ["created", "updated", "deleted", "restored"] as const;
+const EVENTS = ["created", "updated", "deleted", "restored", "invited", "invite_link", "joined", "password_reset"] as const;
 const EVENT_TONE = { created: "success", updated: "info", deleted: "danger", restored: "warning" } as const;
 
 // By id, not time: entries written in the same second keep the order they happened in.

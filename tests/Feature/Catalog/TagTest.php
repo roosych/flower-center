@@ -6,6 +6,8 @@ use App\Enums\Permission;
 use App\Enums\TagType;
 use App\Models\Tag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TagTest extends TestCase
@@ -74,5 +76,24 @@ class TagTest extends TestCase
         $xml = $this->get('/api/v1/store/sitemap.xml')->getContent();
         $this->assertStringContainsString('/ru/occasion/den-rozhdeniya', $xml);
         $this->assertStringNotContainsString('gizli', $xml);
+    }
+
+    public function test_a_tag_is_shown_pictured_and_removed_from_the_site(): void
+    {
+        Storage::fake('public');
+        $this->actingAsStaff(...self::ALL);
+        $tag = Tag::create(['type' => TagType::Occasion, 'name' => ['az' => 'Ad günü']]);
+
+        $this->getJson("/api/v1/admin/tags/{$tag->id}")->assertOk()->assertJsonPath('data.name.az', 'Ad günü');
+
+        $this->postJson("/api/v1/admin/tags/{$tag->id}/media/image", ['image' => UploadedFile::fake()->image('a.jpg', 200, 200)])->assertOk()
+            ->assertJsonStructure(['data' => ['image' => ['conversions' => ['thumb', 'card']]]]);
+        $this->postJson("/api/v1/admin/tags/{$tag->id}/media/image", ['image' => UploadedFile::fake()->create('a.php', 1, 'application/x-php')])->assertJsonValidationErrors('image');
+        $this->deleteJson("/api/v1/admin/tags/{$tag->id}/media/image")->assertNoContent();
+        $this->assertNull($tag->fresh()->getFirstMedia('image'));
+
+        $this->getJson('/api/v1/store/tags/ad-gunu?locale=az')->assertOk();
+        $this->deleteJson("/api/v1/admin/tags/{$tag->id}")->assertNoContent();
+        $this->getJson('/api/v1/store/tags/ad-gunu?locale=az')->assertNotFound();
     }
 }

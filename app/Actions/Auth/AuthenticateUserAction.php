@@ -3,6 +3,7 @@
 namespace App\Actions\Auth;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -16,6 +17,15 @@ class AuthenticateUserAction
 {
     private const MAX_ATTEMPTS = 5;
 
+    /**
+     * A hash of nothing in particular, made once with the current settings (a change of BCRYPT_ROUNDS makes a new one),
+     * so checking it costs as much as checking a real one.
+     */
+    private static function dummyHash(): string
+    {
+        return Cache::rememberForever('auth.dummy-hash.'.md5(serialize(config('hashing'))), fn () => Hash::make(Str::random(40)));
+    }
+
     public function handle(string $email, #[\SensitiveParameter] string $password, string $ip): User
     {
         $key = 'login:'.Str::lower($email).'|'.$ip;
@@ -28,7 +38,9 @@ class AuthenticateUserAction
 
         $user = User::query()->where('email', Str::lower($email))->first();
 
-        if ($user === null || ! Hash::check($password, $user->password)) {
+        // Without a user (or a password) a hash is still checked: an unknown email must not answer faster.
+        $hash = $user?->password ?? self::dummyHash();
+        if (! Hash::check($password, $hash) || $user?->password === null) {
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);

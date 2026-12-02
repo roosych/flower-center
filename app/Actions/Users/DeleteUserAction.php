@@ -5,9 +5,13 @@ namespace App\Actions\Users;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
-/** Moves a staff member to the trash (they can be restored) and signs them out everywhere. */
+/**
+ * Moves a staff member to the trash (they can be restored) and signs them out everywhere. Their emailed links (an
+ * invitation, a password reset) die with it: restoring must not bring back a link that went to a mistyped address.
+ */
 class DeleteUserAction
 {
     public function handle(User $actor, User $user): void
@@ -29,6 +33,8 @@ class DeleteUserAction
 
         DB::transaction(function () use ($user) {
             $user->tokens()->delete();
+            Password::broker()->deleteToken($user);
+            $user->forceFill(['invite_token' => null])->saveQuietly();
             $user->delete();
         });
     }

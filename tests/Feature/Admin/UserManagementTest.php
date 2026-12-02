@@ -57,7 +57,6 @@ class UserManagementTest extends TestCase
         $this->postJson('/api/v1/admin/users', [
             'name' => 'Leyla',
             'email' => 'Leyla@Example.az',
-            'password' => 'secret123',
             'locale' => 'az',
             'roles' => [$role->id],
         ])->assertCreated()
@@ -67,12 +66,12 @@ class UserManagementTest extends TestCase
         $this->assertTrue(User::where('email', 'leyla@example.az')->first()->hasRole('Менеджер'));
     }
 
-    public function test_create_validates_unique_email_and_weak_password(): void
+    public function test_create_validates_unique_email_and_takes_no_password(): void
     {
         $this->actingAsStaff(Permission::UsersCreate);
         User::factory()->create(['email' => 'taken@example.az']);
 
-        $this->postJson('/api/v1/admin/users', ['name' => 'X', 'email' => 'taken@example.az', 'password' => '123'])
+        $this->postJson('/api/v1/admin/users', ['name' => 'X', 'email' => 'taken@example.az', 'password' => 'secret123'])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['email', 'password']);
     }
@@ -82,12 +81,12 @@ class UserManagementTest extends TestCase
         $this->actingAsStaff(Permission::UsersCreate);
 
         $this->postJson('/api/v1/admin/users', [
-            'name' => 'X', 'email' => 'x@example.az', 'password' => 'secret123', 'is_super_admin' => true,
+            'name' => 'X', 'email' => 'x@example.az', 'is_super_admin' => true,
         ])->assertStatus(422)->assertJsonValidationErrors('is_super_admin');
 
         $this->actingAsSuperAdmin();
         $this->postJson('/api/v1/admin/users', [
-            'name' => 'X', 'email' => 'x@example.az', 'password' => 'secret123', 'is_super_admin' => true,
+            'name' => 'X', 'email' => 'x@example.az', 'is_super_admin' => true,
         ])->assertCreated()->assertJsonPath('data.is_super_admin', true);
     }
 
@@ -112,7 +111,7 @@ class UserManagementTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('is_active');
     }
 
-    public function test_patch_changes_only_sent_fields_and_password_signs_out(): void
+    public function test_patch_changes_only_sent_fields_and_never_the_password(): void
     {
         $this->actingAsStaff(Permission::UsersUpdate);
         $user = User::factory()->create(['name' => 'Old', 'phone' => '+994501112233']);
@@ -122,8 +121,9 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('data.phone', '+994501112233');
         $this->assertSame(1, $user->tokens()->count());
 
-        $this->patchJson('/api/v1/admin/users/'.$user->id, ['password' => 'another12'])->assertOk();
-        $this->assertSame(0, $user->tokens()->count());
+        $this->patchJson('/api/v1/admin/users/'.$user->id, ['password' => 'another12'])
+            ->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->assertTrue(Hash::check('password1', $user->fresh()->password));
     }
 
     public function test_the_telegram_account_is_kept_once_per_person(): void
@@ -182,7 +182,8 @@ class UserManagementTest extends TestCase
         $owner = User::factory()->superAdmin()->create();
         $this->actingAsStaff(Permission::UsersUpdate, Permission::UsersDelete);
 
-        $this->patchJson("/api/v1/admin/users/{$owner->id}", ['password' => 'takeover123'])->assertForbidden();
+        $this->patchJson("/api/v1/admin/users/{$owner->id}", ['name' => 'Takeover'])->assertForbidden();
+        $this->postJson("/api/v1/admin/users/{$owner->id}/password-reset")->assertForbidden();
         $this->deleteJson("/api/v1/admin/users/{$owner->id}")->assertForbidden();
         $this->assertNotSoftDeleted($owner);
     }
@@ -218,18 +219,34 @@ class UserManagementTest extends TestCase
         $manager = Role::create(['name' => 'Управляющий', 'guard_name' => 'web']);
         $manager->syncPermissions(['orders.view', 'roles.update']);
 
-        $new = fn (array $roles) => ['name' => 'Новый', 'email' => uniqid().'@example.az', 'password' => 'password1', 'password_confirmation' => 'password1', 'roles' => $roles];
+        $new = fn (array $roles) => ['name' => 'Новый', 'email' => uniqid().'@example.az', 'roles' => $roles];
         $this->postJson('/api/v1/admin/users', $new([$manager->id]))->assertJsonValidationErrors('roles');
         $this->postJson('/api/v1/admin/users', $new([$courier->id]))->assertCreated();
 
-        // Someone with more permissions: neither their password, nor their roles, nor deleting them.
+        // Someone with more permissions: neither their details, nor a reset link, nor their roles, nor deleting them.
         $boss = User::factory()->create();
         $boss->assignRole($manager);
-        $this->patchJson("/api/v1/admin/users/{$boss->id}", ['password' => 'stolen123', 'password_confirmation' => 'stolen123'])->assertForbidden();
+        $this->patchJson("/api/v1/admin/users/{$boss->id}", ['name' => 'Mine'])->assertForbidden();
+        $this->postJson("/api/v1/admin/users/{$boss->id}/password-reset")->assertForbidden();
         $this->patchJson("/api/v1/admin/users/{$boss->id}", ['roles' => [$courier->id]])->assertForbidden();
         $this->deleteJson("/api/v1/admin/users/{$boss->id}")->assertForbidden();
         $this->assertTrue(Hash::check('password1', $boss->fresh()->password));
         $this->assertSame([$manager->id], $boss->fresh()->roles->pluck('id')->all());
         $this->assertNotNull($actor->fresh());
+    }
+
+    public function test_a_staff_member_is_shown_without_any_secret(): void
+    {
+        $this->actingAsStaff(Permission::UsersView);
+        $user = User::factory()->invited()->create(['name' => 'Leyla']);
+        $user->forceFill(['invite_token' => 'secret-token-value', 'invited_at' => now(), 'remember_token' => 'remember-me'])->saveQuietly();
+
+        $response = $this->getJson("/api/v1/admin/users/{$user->id}")->assertOk()->assertJsonPath('data.name', 'Leyla')
+            ->assertJsonPath('data.invitation.sent_at', fn ($at) => $at !== null);
+        foreach (['password', 'invite_token', 'remember_token'] as $field) {
+            $response->assertJsonMissingPath("data.{$field}");
+        }
+        $this->assertStringNotContainsString('secret-token-value', $response->getContent());
+        $this->assertStringNotContainsString('remember-me', $response->getContent());
     }
 }

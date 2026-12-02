@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Admin\CustomerController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController;
 use App\Http\Controllers\Api\V1\Admin\DeliveryController;
 use App\Http\Controllers\Api\V1\Admin\FlowerColorController;
+use App\Http\Controllers\Api\V1\Admin\InvitationController;
 use App\Http\Controllers\Api\V1\Admin\MessageController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
 use App\Http\Controllers\Api\V1\Admin\PackagingController;
@@ -49,6 +50,8 @@ Route::prefix('v1/admin')->name('admin.')->group(function () {
         Route::post('auth/login', [SessionController::class, 'store'])->name('auth.login');
         Route::post('auth/forgot-password', [PasswordResetController::class, 'store'])->name('auth.forgot-password');
         Route::post('auth/reset-password', [PasswordResetController::class, 'update'])->name('auth.reset-password');
+        Route::post('auth/invitation/check', [InvitationController::class, 'show'])->name('auth.invitation.check');
+        Route::post('auth/invitation', [InvitationController::class, 'accept'])->name('auth.invitation.accept');
     });
     // The logo on the sign-in page and in the panel's sidebar: public, as on the storefront.
     Route::get('brand', [SettingsController::class, 'brand'])->middleware('throttle:60,1')->name('brand');
@@ -63,6 +66,11 @@ Route::prefix('v1/admin')->name('admin.')->group(function () {
         Route::delete('me/sessions/{session}', [ProfileController::class, 'destroySession'])->whereNumber('session')->name('me.sessions.destroy');
 
         Route::post('users/{user}/restore', [UserController::class, 'restore'])->whereNumber('user')->name('users.restore');
+        Route::middleware('throttle:10,1')->group(function () {
+            Route::post('users/{user}/invitation', [InvitationController::class, 'resend'])->name('users.invitation');
+            Route::post('users/{user}/invitation-link', [InvitationController::class, 'link'])->name('users.invitation-link');
+            Route::post('users/{user}/password-reset', [InvitationController::class, 'passwordReset'])->name('users.password-reset');
+        });
         Route::apiResource('users', UserController::class);
 
         Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');

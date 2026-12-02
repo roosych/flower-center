@@ -11,8 +11,10 @@ use App\Models\DeliveryZone;
 use App\Models\FlowerColor;
 use App\Models\Order;
 use App\Models\Packaging;
+use App\Models\Partner;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -471,6 +473,9 @@ class OrderTest extends TestCase
         $pending = collect($back)->firstWhere('status', 'pending');
 
         $this->postJson("/api/v1/admin/orders/{$order['id']}/status", ['status' => 'delivered'])->assertOk()->assertJsonPath('data.status', 'delivered');
+        // Not through another order's address.
+        $other = $this->postJson('/api/v1/admin/orders', $this->checkout())->assertCreated()->json('data.id');
+        $this->postJson("/api/v1/admin/orders/{$other}/payments/{$pending['id']}/receive")->assertNotFound();
         $this->postJson("/api/v1/admin/orders/{$order['id']}/payments/{$pending['id']}/receive")->assertOk()
             ->assertJsonPath('data.payment_status', 'paid')
             ->assertJsonPath('data.payments.1.status', 'paid');
@@ -613,5 +618,50 @@ class OrderTest extends TestCase
         $this->getJson('/api/v1/admin/orders')->assertOk();
         $this->postJson('/api/v1/admin/orders', $this->checkout())->assertForbidden();
         $this->assertSame(1, PaymentMethod::query()->count());
+    }
+
+    public function test_the_site_neither_shows_nor_sells_what_is_not_on_it(): void
+    {
+        $hidden = Product::create(['type' => 'bouquet', 'name' => ['az' => 'Gizli'], 'category_id' => $this->bouquet->category_id, 'price' => 100, 'is_active' => false]);
+        $wholesale = Product::create(['type' => 'bouquet', 'name' => ['az' => 'Topdan'], 'category_id' => $this->bouquet->category_id, 'price' => 100, 'audience' => 'partners']);
+        $gone = Product::create(['type' => 'bouquet', 'name' => ['az' => 'Silinib'], 'category_id' => $this->bouquet->category_id, 'price' => 100]);
+        $gone->delete();
+
+        foreach ([$hidden, $wholesale, $gone] as $product) {
+            $slug = $product->getTranslation('slug', 'az');
+            $this->getJson("/api/v1/store/products/{$slug}?locale=az")->assertNotFound();
+            $this->getJson("/api/v1/store/products/{$slug}/similar?locale=az")->assertNotFound();
+            $this->getJson("/api/v1/store/products/cart?ids={$product->id}&locale=az")->assertOk()->assertJsonCount(0, 'data');
+            $this->postJson('/api/v1/store/orders', $this->checkout(['items' => [['product_id' => $product->id]]]))->assertJsonValidationErrors('items.0.product_id');
+        }
+        $this->getJson('/api/v1/store/products?locale=az')->assertOk()
+            ->assertJsonMissing(['id' => $hidden->id])->assertJsonMissing(['id' => $wholesale->id])->assertJsonMissing(['id' => $gone->id]);
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_the_site_takes_no_staff_fields_from_a_customer(): void
+    {
+        $partner = Partner::create(['name' => 'Opt', 'type' => 'shop', 'status' => 'active']);
+        $staff = User::factory()->create();
+
+        $number = $this->postJson('/api/v1/store/orders', $this->checkout([
+            'status' => 'delivered', 'payment_status' => 'paid', 'discount' => 8000, 'discount_percent' => 90, 'partner_id' => $partner->id,
+            'source' => 'staff', 'staff_note' => 'VIP', 'florist_id' => $staff->id, 'courier_id' => $staff->id, 'total' => 1, 'notify' => false,
+            'customer_id' => 1, 'public_token' => 'AAAAAAAAAA', 'number' => 1,
+        ]))->assertCreated()->json('data.number');
+
+        $order = Order::query()->where('number', $number)->firstOrFail();
+        $this->assertSame('new', $order->status->value);
+        $this->assertSame('pending', $order->payment_status->value);
+        $this->assertSame('site', $order->source->value);
+        $this->assertNull($order->partner_id);
+        $this->assertNull($order->florist_id);
+        $this->assertNull($order->courier_id);
+        $this->assertNull($order->staff_note);
+        $this->assertSame(0, (int) $order->discount);
+        $this->assertTrue($order->notify);
+        $this->assertNotSame('AAAAAAAAAA', $order->public_token);
+        $this->assertGreaterThan(1000, $order->number);
+        $this->assertGreaterThan(1, $order->total);
     }
 }

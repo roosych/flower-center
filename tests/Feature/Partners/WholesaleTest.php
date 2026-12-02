@@ -73,6 +73,8 @@ class WholesaleTest extends TestCase
         $order = $this->postJson('/api/v1/admin/orders', $this->order([['product_id' => $this->pack->id, 'quantity' => 4]]))->assertCreated()
             ->assertJsonPath('data.partner.name', 'Gül Evi')->assertJsonPath('data.customer.phone', '+994501112233')->json('data');
         $this->assertNull(Order::find($order['id'])->customer_id);
+        // A wholesale order has no customer's page: its link opens nothing.
+        $this->getJson('/api/v1/store/orders/'.Order::find($order['id'])->public_token)->assertNotFound();
         $this->getJson('/api/v1/admin/orders?filter[kind]=wholesale')->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/admin/orders?filter[kind]=retail')->assertJsonCount(0, 'data');
 
@@ -121,6 +123,11 @@ class WholesaleTest extends TestCase
 
         $account = $this->getJson("/api/v1/admin/partners/{$this->partner->id}/account")->assertOk()
             ->assertJsonCount(1, 'data.orders')->assertJsonPath('data.payments.0.orders.1.amount', 8400);
+
+        // Not through another partner's address.
+        $stranger = Partner::create(['name' => 'Başqa', 'type' => 'shop', 'status' => 'active']);
+        $this->deleteJson("/api/v1/admin/partners/{$stranger->id}/payments/{$account->json('data.payments.0.id')}")->assertNotFound();
+        $this->assertSame('paid', Order::find($first)->payment_status->value);
 
         // Taken by mistake: undone, both orders await their money again.
         $this->deleteJson("/api/v1/admin/partners/{$this->partner->id}/payments/{$account->json('data.payments.0.id')}")

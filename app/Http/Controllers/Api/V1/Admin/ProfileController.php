@@ -10,6 +10,7 @@ use App\Http\Resources\V1\SessionResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Password;
 
 /** The signed-in person: profile, password, sessions. */
 class ProfileController extends Controller
@@ -34,6 +35,8 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $user->update(['password' => $request->validated('password')]);
+        // A reset link emailed earlier must not undo the new password.
+        Password::broker()->deleteToken($user);
         $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
 
         return response()->noContent();

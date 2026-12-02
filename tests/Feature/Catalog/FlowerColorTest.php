@@ -149,4 +149,24 @@ class FlowerColorTest extends TestCase
         $this->getJson('/api/v1/store/products/zeriflik?locale=ru')->assertJsonPath('data.colors.*.name', ['Белый', 'Пудровый'])->assertJsonPath('data.constructor', null);
         $this->postJson("/api/v1/admin/products/{$id}/copy")->assertCreated()->assertJsonCount(2, 'data.colors');
     }
+
+    public function test_the_palette_and_products_are_ordered_by_whole_lists(): void
+    {
+        $this->actingAsStaff(Permission::ProductsView, Permission::ProductsUpdate);
+        $ids = FlowerColor::query()->orderBy('position')->pluck('id')->all();
+
+        $this->postJson('/api/v1/admin/flower-colors/reorder', ['ids' => array_reverse($ids)])->assertNoContent();
+        $this->assertSame(array_reverse($ids), FlowerColor::query()->orderBy('position')->pluck('id')->all());
+        $this->postJson('/api/v1/admin/flower-colors/reorder', ['ids' => [$ids[0]]])->assertJsonValidationErrors('ids');
+
+        $category = Category::create(['name' => ['az' => 'Əlavələr']]);
+        $card = Product::create(['type' => 'addon', 'name' => ['az' => 'Kart'], 'category_id' => $category->id, 'price' => 100]);
+        $ball = Product::create(['type' => 'addon', 'name' => ['az' => 'Şar'], 'category_id' => $category->id, 'price' => 100]);
+        $bouquet = Product::create(['type' => 'bouquet', 'name' => ['az' => 'Buket'], 'category_id' => $category->id, 'price' => 100]);
+
+        $this->postJson('/api/v1/admin/products/reorder', ['type' => 'addon', 'ids' => [$ball->id, $card->id]])->assertNoContent();
+        $this->assertSame([$ball->id, $card->id], Product::query()->where('type', 'addon')->orderBy('position')->pluck('id')->all());
+        // A product of another type is not in this list.
+        $this->postJson('/api/v1/admin/products/reorder', ['type' => 'addon', 'ids' => [$ball->id, $card->id, $bouquet->id]])->assertUnprocessable();
+    }
 }

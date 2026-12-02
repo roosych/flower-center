@@ -33,6 +33,17 @@ class UserFactory extends Factory
         return $this->state(fn () => ['is_super_admin' => true]);
     }
 
+    /** Invited, has not set a password yet. */
+    public function invited(): static
+    {
+        return $this->state(fn () => [
+            'password' => null,
+            'email_verified_at' => null,
+            'invite_token' => Str::random(64),
+            'invited_at' => now(),
+        ]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn () => ['is_active' => false]);

@@ -5,6 +5,8 @@ namespace Tests\Feature\Partners;
 use App\Enums\Permission;
 use App\Models\Partner;
 use App\Models\PartnerUser;
+use App\Models\PriceGroup;
+use App\Models\User;
 use App\Sms\Contracts\SmsSender;
 use App\Sms\Senders\ArraySmsSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,7 +135,11 @@ class PartnerTest extends TestCase
 
         // Signed in on a phone, then blocked: the sign-in ends and no new code is sent.
         $token = $this->verify($this->code())->json('data.token');
-        $this->getJson("/api/v1/admin/partners/{$id}/devices")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'iPhone');
+        $device = $this->getJson("/api/v1/admin/partners/{$id}/devices")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'iPhone')->json('data.0.id');
+        // Another partner's address does not sign this one's device out.
+        $stranger = Partner::create(['name' => 'Başqa', 'type' => 'shop', 'status' => 'active']);
+        $this->deleteJson("/api/v1/admin/partners/{$stranger->id}/devices/{$device}");
+        $this->assertSame(1, PersonalAccessToken::query()->count());
         $this->postJson("/api/v1/admin/partners/{$id}/block", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->postJson("/api/v1/admin/partners/{$id}/block", ['reason' => 'Не платит'])->assertOk()->assertJsonPath('data.status', 'blocked');
         $this->assertSame(0, PersonalAccessToken::query()->count());
@@ -162,5 +168,57 @@ class PartnerTest extends TestCase
         $this->postJson('/api/v1/admin/partners', ['name' => 'X'])->assertForbidden();
         // A staff member is not a partner.
         $this->getJson('/api/v1/partner/me')->assertUnauthorized();
+    }
+
+    public function test_a_partner_signs_out_of_this_device_only(): void
+    {
+        $partner = Partner::create(['name' => 'Flora', 'type' => 'florist', 'status' => 'active']);
+        $partner->users()->create(['name' => 'Nigar', 'phone' => self::PHONE, 'role' => 'owner']);
+        $phone = $this->verify($this->code())->json('data.token');
+        $this->travel(2)->minutes();
+        $tablet = $this->verify($this->code())->json('data.token');
+
+        $this->postJson('/api/v1/partner/auth/logout', [], $this->bearer($phone))->assertNoContent();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/partner/me', $this->bearer($phone))->assertUnauthorized();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/partner/me', $this->bearer($tablet))->assertOk();
+    }
+
+    public function test_the_partner_forms_choose_from_active_partners_groups_and_people(): void
+    {
+        PriceGroup::create(['name' => 'Opt 10%', 'discount_percent' => 10, 'is_default' => true]);
+        $active = Partner::create(['name' => 'Gül Evi', 'type' => 'shop', 'status' => 'active', 'voen' => '1700000001']);
+        $active->users()->create(['name' => 'Rauf', 'phone' => self::PHONE, 'role' => 'owner']);
+        $blocked = Partner::create(['name' => 'Gül Bağı', 'type' => 'shop', 'status' => 'blocked']);
+        User::factory()->inactive()->create(['name' => 'Gone']);
+
+        $this->actingAsStaff(Permission::PartnersView);
+        $options = $this->getJson('/api/v1/admin/partners/options')->assertOk()->json('data');
+        $this->assertNotContains('Gone', array_column($options['managers'], 'name'));
+        $this->assertSame(['Opt 10%'], array_column($options['price_groups'], 'name'));
+
+        // The order form: active partners only, found by name, VÖEN or phone; an order's own partner by its id.
+        $this->actingAsStaff(Permission::OrdersView);
+        $this->getJson('/api/v1/admin/orders/partners?search=Gül')->assertOk()->assertJsonPath('data.*.id', [$active->id]);
+        $this->getJson('/api/v1/admin/orders/partners?search=1700000001')->assertJsonPath('data.*.id', [$active->id]);
+        $this->getJson('/api/v1/admin/orders/partners?search=111 22')->assertJsonPath('data.*.id', [$active->id]);
+        $this->getJson("/api/v1/admin/orders/partners?ids={$blocked->id}")->assertJsonPath('data.*.id', [$blocked->id]);
+        // "%" is a character, not "anything".
+        $this->getJson('/api/v1/admin/orders/partners?search=%25')->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_price_group_is_changed_and_one_stays_the_default(): void
+    {
+        $this->actingAsStaff(Permission::PartnersView, Permission::PartnersManage);
+        $base = PriceGroup::create(['name' => 'Opt 10%', 'discount_percent' => 10, 'is_default' => true]);
+        $vip = PriceGroup::create(['name' => 'VIP', 'discount_percent' => 20]);
+
+        $this->patchJson("/api/v1/admin/price-groups/{$vip->id}", ['discount_percent' => 95])->assertJsonValidationErrors('discount_percent');
+        $this->patchJson("/api/v1/admin/price-groups/{$vip->id}", ['name' => 'Opt 10%'])->assertJsonValidationErrors('name');
+        $this->patchJson("/api/v1/admin/price-groups/{$vip->id}", ['discount_percent' => 25, 'is_default' => true])->assertOk();
+        $this->assertSame(25, $vip->fresh()->discount_percent);
+        $this->assertTrue($vip->fresh()->is_default);
+        $this->assertFalse($base->fresh()->is_default);
     }
 }

@@ -21,6 +21,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // `reset-password` opens from an emailed link, signed in or not.
-  matcher: ["/((?!api|reset-password|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico)$).*)"],
+  // `reset-password` and `invite` open from an emailed link, signed in or not.
+  matcher: ["/((?!api|reset-password|invite|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico)$).*)"],
 };

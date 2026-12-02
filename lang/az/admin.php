@@ -11,6 +11,10 @@ return [
         'super_admin_protected' => 'Tam girişi olan əməkdaşı yalnız tam girişi olan əməkdaş dəyişə və ya silə bilər.',
         'cannot_change_own_roles' => 'Öz rollarını yalnız tam girişi olan əməkdaş dəyişə bilər.',
         'super_admin_only' => 'Tam girişi yalnız tam girişi olan əməkdaş verə bilər.',
+        'already_joined' => 'Əməkdaş artıq öz şifrəsini təyin edib — dəvət lazım deyil.',
+        'invite_throttled' => 'Dəvət indicə göndərilib. Bir dəqiqədən sonra təkrarlaya bilərsiniz.',
+        'not_joined' => 'Əməkdaş hələ dəvəti qəbul etməyib — dəvəti yenidən göndərin.',
+        'reset_sent' => 'Şifrəni dəyişmək üçün link :email ünvanına göndərildi.',
     ],
     'roles' => [
         'above_you' => 'Bu rolu yalnız onun bütün icazələri olan əməkdaş dəyişə bilər.',
@@ -170,6 +174,17 @@ return [
         'reset_action' => 'Şifrəni bərpa et',
         'reset_expire' => 'Link :count dəqiqə etibarlıdır.',
         'reset_outro' => 'Əgər siz sorğu göndərməmisinizsə, bu məktubu nəzərə almayın.',
+        'invite_subject' => '«:shop» panelinə dəvət',
+        'invite_greeting' => 'Salam, :name!',
+        'invite_intro' => 'Sizi «:shop» idarəetmə panelində işləməyə dəvət ediblər.',
+        'invite_intro_by' => ':name sizi «:shop» idarəetmə panelində işləməyə dəvət edir.',
+        'invite_login' => 'Loqininiz — :email. Şifrə təyin edin və dərhal panelə daxil olacaqsınız.',
+        'invite_action' => 'Şifrə təyin et və daxil ol',
+        'invite_expire' => 'Link :count gün etibarlıdır.',
+        'invite_outro' => 'Bu məktubu gözləmirdinizsə, sadəcə nəzərə almayın.',
+    ],
+    'invite' => [
+        'invalid' => 'Dəvət linki etibarsızdır və ya vaxtı keçib. Dəvəti yenidən göndərməyi xahiş edin.',
     ],
     'stories' => [
         'title' => 'hekayənin adı',

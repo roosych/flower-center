@@ -71,6 +71,9 @@ export interface User {
     locale: Locale;
     is_active: boolean;
     is_super_admin: boolean;
+    email_verified_at: string | null;
+    /** Invited and has not set a password yet (cannot sign in): when the link was sent and until when it works. */
+    invitation: { sent_at: string | null; expires_at: string | null } | null;
     last_login_at: string | null;
     created_at: string;
     deleted_at: string | null;

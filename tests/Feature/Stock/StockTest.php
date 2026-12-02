@@ -236,4 +236,18 @@ class StockTest extends TestCase
         $this->getJson('/api/v1/admin/stock/items')->assertForbidden();
         $this->getJson('/api/v1/admin/stock/options')->assertOk();
     }
+
+    public function test_the_summary_counts_active_items_by_kind_and_the_low_ones(): void
+    {
+        $this->actingAsStaff(Permission::StockView);
+        StockItem::create(['name' => 'Köhnə', 'kind' => 'flower', 'unit' => 'stem', 'is_active' => false]);
+
+        $data = $this->getJson('/api/v1/admin/stock/summary')->assertOk()->json('data');
+        $counts = collect($data['kinds'])->pluck('count', 'kind')->all();
+        $this->assertSame(2, $counts['flower']);
+        $this->assertSame(1, $counts['packaging']);
+        $this->assertSame(1, $counts['greenery']);
+        // Freedom 60 has none and should have 20.
+        $this->assertSame(1, $data['low']);
+    }
 }

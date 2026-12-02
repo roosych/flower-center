@@ -15,12 +15,18 @@ use Illuminate\Validation\ValidationException;
  *  - without full access nobody changes their own roles (no granting yourself more), gives roles with permissions
  *    they do not have, or changes someone who has more than they do (their password would open those permissions);
  *  - nobody switches off or demotes themselves, and the last person with full access stays;
- *  - a new password or a switched-off account signs the person out everywhere.
+ *  - nobody sets a password for someone else: a new member gets an invitation by email (sent from the queue) and sets
+ *    their own;
+ *  - the email is the sign-in and where every link goes: given once, when the member is added, and never changed
+ *    (otherwise whoever changes it could send a reset link to themselves and sign in as the person);
+ *  - a switched-off account signs the person out everywhere.
  */
 class SaveUserAction
 {
+    public function __construct(private readonly InviteUserAction $invite) {}
+
     /**
-     * @param  array{name?: string, email?: string, phone?: ?string, telegram_id?: ?int, password?: ?string, locale?: string,
+     * @param  array{name?: string, email?: string (only when adding), phone?: ?string, telegram_id?: ?int, locale?: string,
      *     is_active?: bool, is_super_admin?: bool, roles?: list<int>}  $data
      */
     public function handle(User $actor, array $data, ?User $user = null): User
@@ -63,14 +69,23 @@ class SaveUserAction
             $this->ensureAnotherSuperAdmin($user, 'is_active');
         }
 
-        return DB::transaction(function () use ($user, $data) {
-            $attributes = Arr::only($data, ['name', 'email', 'phone', 'telegram_id', 'locale', 'is_active', 'is_super_admin']);
-            if (! empty($data['password'])) {
-                $attributes['password'] = $data['password'];
+        return DB::transaction(function () use ($actor, $user, $data) {
+            $attributes = Arr::only($data, ['name', 'phone', 'telegram_id', 'locale', 'is_active', 'is_super_admin']);
+            if (! $user->exists && isset($data['email'])) {
+                $attributes['email'] = $data['email'];
             }
 
-            $passwordChanged = $user->exists && isset($attributes['password']);
-            $user->fill($attributes)->save();
+            $user->fill($attributes);
+            if (! $user->exists) {
+                $user->is_active ??= true; // the column's default, known before saving
+            }
+            $user->save();
+
+            // Switched off: no invitation (its link would not work); switching on sends one if there is none working.
+            $switchedOn = ! $user->wasRecentlyCreated && $user->wasChanged('is_active') && $user->inviteUrl() === null;
+            if ($user->isInvited() && $user->is_active && ($user->wasRecentlyCreated || $switchedOn)) {
+                $this->invite->handle($user, $actor);
+            }
 
             if (array_key_exists('roles', $data)) {
                 $before = $user->wasRecentlyCreated ? [] : $user->roles()->pluck('name')->sort()->values()->all();
@@ -84,7 +99,7 @@ class SaveUserAction
                 }
             }
 
-            if ($passwordChanged || ! $user->is_active) {
+            if (! $user->is_active) {
                 $user->tokens()->delete();
             }
 

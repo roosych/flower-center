@@ -6,7 +6,6 @@ use App\Actions\Auth\AuthenticateUserAction;
 use App\Actions\Auth\IssueAuthTokenAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Admin\Auth\LoginRequest;
-use App\Http\Resources\V1\CurrentUserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,15 +23,8 @@ class SessionController extends Controller
     public function store(LoginRequest $request, AuthenticateUserAction $authenticate, IssueAuthTokenAction $issue): JsonResponse
     {
         $user = $authenticate->handle($request->validated('email'), $request->validated('password'), (string) $request->ip());
-        $token = $issue->handle($user, $request->validated('device_name') ?? (string) $request->userAgent() ?: 'web');
 
-        return response()->json([
-            'data' => [
-                'token' => $token->plainTextToken,
-                'expires_at' => $token->accessToken->expires_at,
-                'user' => new CurrentUserResource($user->load('roles')),
-            ],
-        ]);
+        return $issue->respond($user, $request->validated('device_name') ?? (string) $request->userAgent() ?: 'web');
     }
 
     /** Sign out on this device. */

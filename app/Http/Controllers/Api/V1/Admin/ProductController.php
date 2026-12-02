@@ -14,6 +14,7 @@ use App\Http\Requests\Api\V1\Admin\Catalog\SaveProductRequest;
 use App\Http\Resources\V1\ProductResource;
 use App\Models\Product;
 use App\Support\CatalogCache;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,9 +47,9 @@ class ProductController extends Controller
             ->with(ProductRelations::LIST)
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $q, $value) => $q->where(fn (Builder $w) => $w
-                    ->whereRaw("name->>'az' ilike ?", ['%'.$value.'%'])
-                    ->orWhereRaw("name->>'ru' ilike ?", ['%'.$value.'%'])
-                    ->orWhere('sku', 'ilike', '%'.$value.'%'))),
+                    ->whereRaw("name->>'az' ilike ?", [TextSearch::like(TextSearch::typed($value))])
+                    ->orWhereRaw("name->>'ru' ilike ?", [TextSearch::like(TextSearch::typed($value))])
+                    ->orWhere('sku', 'ilike', TextSearch::like(TextSearch::typed($value)))))->delimiter(''),
                 AllowedFilter::exact('type'),
                 AllowedFilter::callback('category', fn (Builder $q, $id) => $q->where(fn (Builder $w) => $w
                     ->where('category_id', $id)
@@ -83,7 +84,7 @@ class ProductController extends Controller
     public function mixFlowers(Request $request): JsonResponse
     {
         Gate::authorize(Permission::ProductsView->value);
-        $roots = array_values(array_filter(array_map('intval', explode(',', (string) $request->query('categories', '')))));
+        $roots = array_values(array_filter(array_map('intval', explode(',', TextSearch::typed($request->query('categories'))))));
         $flowers = $roots === [] ? collect() : Product::flowersIn($roots)->with(['media', 'stemOptions'])->limit(200)->get();
 
         return response()->json(['data' => $flowers->map(fn (Product $f) => [

@@ -163,8 +163,17 @@ class SaveProductRequest extends FormRequest
                 }
             }
 
+            // A range holds also when only one end is sent: the other is the saved one.
             $min = $this->input('stems_min', $product?->stems_min);
             $max = $this->input('stems_max', $product?->stems_max);
+            if ($min !== null && $max !== null && $max < $min) {
+                $validator->errors()->add('stems_max', __('validation.gte.numeric', ['attribute' => $validator->getDisplayableAttribute('stems_max'), 'value' => $min]));
+            }
+            $saleFrom = $this->input('sale_starts_on', $product?->sale_starts_on?->toDateString());
+            $saleTo = $this->input('sale_ends_on', $product?->sale_ends_on?->toDateString());
+            if ($saleFrom !== null && $saleTo !== null && $saleTo < $saleFrom) {
+                $validator->errors()->add('sale_ends_on', __('validation.after_or_equal', ['attribute' => $validator->getDisplayableAttribute('sale_ends_on'), 'date' => $saleFrom]));
+            }
             if ($min !== null && $max !== null) {
                 $default = $this->input('stems_default', $product?->stems_default);
                 if ($default !== null && ($default < $min || $default > $max)) {

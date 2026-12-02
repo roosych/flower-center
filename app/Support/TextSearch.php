@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 /**
  * Search by words in the shop's languages, forgiving how people type on a phone: no case, and Azerbaijani letters
@@ -65,6 +66,19 @@ final class TextSearch
     public static function column(string $sql): string
     {
         return "translate(lower({$sql}), '".self::FROM."\u{0307}', '".self::TO."')";
+    }
+
+    /**
+     * What was typed into a search box, as one string: a query parameter may come as a list (`?q[]=`) or anything else,
+     * and a comma in it is text, not a list of values.
+     */
+    public static function typed(mixed $value): string
+    {
+        if (is_array($value)) {
+            $value = implode(',', array_filter(Arr::flatten($value), 'is_scalar'));
+        }
+
+        return is_scalar($value) ? trim((string) $value) : '';
     }
 
     /** A word as a LIKE pattern: anywhere in the text, % and _ taken literally. */

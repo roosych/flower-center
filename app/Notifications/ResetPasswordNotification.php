@@ -23,7 +23,8 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        $url = rtrim((string) config('app.admin_url'), '/').'/reset-password?'.http_build_query([
+        // The token in the fragment: never sent to a server, so not in access logs or Referer headers.
+        $url = User::panelLink('reset-password', [
             'token' => $this->token,
             'email' => $notifiable->getEmailForPasswordReset(),
         ]);

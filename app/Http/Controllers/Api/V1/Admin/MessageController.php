@@ -18,6 +18,7 @@ use App\Models\MessageTemplate;
 use App\Models\Order;
 use App\Rules\AzPhone;
 use App\Support\SiteSettings;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -144,10 +145,10 @@ class MessageController extends Controller
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('event'),
                 AllowedFilter::callback('search', function (Builder $q, $value) {
-                    $text = trim((string) $value);
+                    $text = TextSearch::typed($value);
                     $digits = preg_replace('/\D/', '', $text);
-                    $q->where(fn (Builder $w) => $w->where('recipient', 'ilike', "%{$text}%")->when(strlen($digits) >= 3, fn (Builder $w) => $w->orWhere('recipient', 'like', "%{$digits}%")));
-                }),
+                    $q->where(fn (Builder $w) => $w->where('recipient', 'ilike', TextSearch::like($text))->when(strlen($digits) >= 3, fn (Builder $w) => $w->orWhere('recipient', 'like', "%{$digits}%")));
+                })->delimiter(''),
             )
             ->defaultSort('-id')
             ->paginate($this->perPage($request))

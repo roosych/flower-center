@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Admin\Roles\SaveRoleRequest;
 use App\Http\Resources\V1\RoleResource;
 use App\Models\Role;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -33,7 +34,7 @@ class RoleController extends Controller
             ->with('permissions')
             ->withCount('users')
             ->allowedFilters(
-                AllowedFilter::callback('search', fn (Builder $q, $value) => $q->where('name', 'ilike', '%'.$value.'%')),
+                AllowedFilter::callback('search', fn (Builder $q, $value) => $q->where('name', 'ilike', TextSearch::like(TextSearch::typed($value))))->delimiter(''),
             )
             ->allowedSorts('name', 'created_at', AllowedSort::field('users_count'))
             ->defaultSort('name')

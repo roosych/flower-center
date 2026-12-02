@@ -27,7 +27,7 @@ class UserController extends Controller
     /**
      * List staff members.
      *
-     * Filters: `filter[search]` (name, email, phone), `filter[role]` (role id), `filter[is_active]`,
+     * Filters: `filter[search]` (name, email, phone), `filter[role]` (role id), `filter[is_active]`, `filter[invited]` (not joined yet),
      * `filter[is_super_admin]`, `filter[trashed]` (with|only). Sort: `sort=name|-created_at|last_login_at|email`.
      */
     public function index(Request $request): AnonymousResourceCollection
@@ -37,9 +37,12 @@ class UserController extends Controller
         $users = QueryBuilder::for(User::class, $request)
             ->with('roles')
             ->allowedFilters(
-                AllowedFilter::scope('search'),
+                AllowedFilter::scope('search')->delimiter(''),
                 AllowedFilter::callback('role', fn (Builder $q, $value) => $q->whereHas('roles', fn (Builder $r) => $r->whereKey($value))),
                 AllowedFilter::exact('is_active'),
+                AllowedFilter::callback('invited', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOL)
+                    ? $q->whereNull('password')
+                    : $q->whereNotNull('password')),
                 AllowedFilter::exact('is_super_admin'),
                 AllowedFilter::trashed(),
             )
@@ -51,7 +54,7 @@ class UserController extends Controller
         return UserResource::collection($users);
     }
 
-    /** Add a staff member. */
+    /** Add a staff member: they get an invitation by email and set their own password. */
     public function store(SaveUserRequest $request, SaveUserAction $save): UserResource
     {
         return new UserResource($save->handle($request->user(), $request->validated()));
@@ -64,7 +67,7 @@ class UserController extends Controller
         return new UserResource($user->load('roles'));
     }
 
-    /** Change a staff member: only the fields sent. A new password or switching off signs them out everywhere. */
+    /** Change a staff member: only the fields sent. Switching off signs them out everywhere; a new email of someone not yet joined gets the invitation. */
     public function update(SaveUserRequest $request, User $user, SaveUserAction $save): UserResource
     {
         return new UserResource($save->handle($request->user(), $request->validated(), $user));

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Actions\Users\DeleteUserAction;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
@@ -160,25 +162,84 @@ class AuthTest extends TestCase
         Notification::assertSentTo($user, ResetPasswordNotification::class, function ($notification) use ($user) {
             $mail = $notification->toMail($user);
 
-            return str_starts_with($mail->actionUrl, config('app.admin_url').'/reset-password?token=');
+            return str_starts_with($mail->actionUrl, config('app.admin_url').'/reset-password#token=');
         });
     }
 
-    public function test_reset_password_sets_new_one_and_signs_out_everywhere(): void
+    public function test_reset_password_sets_new_one_signs_out_everywhere_and_signs_in_here(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['email_verified_at' => null]);
         $user->createToken('a');
         $token = Password::createToken($user);
 
-        $this->postJson('/api/v1/admin/auth/reset-password', [
+        $bearer = $this->postJson('/api/v1/admin/auth/reset-password', [
             'token' => $token,
             'email' => $user->email,
             'password' => 'brandnew1',
             'password_confirmation' => 'brandnew1',
-        ])->assertOk();
+            'device_name' => 'Chrome · Windows',
+        ])->assertOk()->assertJsonPath('data.user.email', $user->email)->json('data.token');
 
-        $this->assertSame(0, $user->tokens()->count());
+        $this->assertSame(['Chrome · Windows'], $user->tokens()->pluck('name')->all());
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->withToken($bearer)->getJson('/api/v1/admin/me')->assertOk();
         $this->postJson('/api/v1/admin/auth/login', ['email' => $user->email, 'password' => 'brandnew1'])->assertOk();
+    }
+
+    public function test_forgot_password_answers_the_same_for_a_repeat_and_a_stranger(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'a@example.az']);
+        User::factory()->inactive()->create(['email' => 'off@example.az']);
+
+        $answers = collect(['a@example.az', 'a@example.az', 'off@example.az', 'nobody@example.az'])
+            ->map(fn ($email) => [$this->postJson('/api/v1/admin/auth/forgot-password', ['email' => $email])->status(),
+                $this->postJson('/api/v1/admin/auth/forgot-password', ['email' => $email])->json()]);
+
+        $this->assertCount(1, $answers->unique(fn ($a) => json_encode($a)));
+    }
+
+    public function test_reset_does_not_tell_strangers_who_is_switched_off(): void
+    {
+        $off = User::factory()->inactive()->create(['email' => 'off@example.az']);
+        $form = ['email' => 'off@example.az', 'password' => 'brandnew1', 'password_confirmation' => 'brandnew1'];
+
+        $stranger = $this->postJson('/api/v1/admin/auth/reset-password', [...$form, 'token' => 'guess'])->assertStatus(422)->json('errors.email.0');
+        $this->assertSame(__('passwords.token'), $stranger);
+
+        // With the real link: told, and the password is not changed.
+        $this->postJson('/api/v1/admin/auth/reset-password', [...$form, 'token' => Password::createToken($off)])
+            ->assertStatus(422)->assertJsonPath('errors.email.0', __('auth.inactive'));
+        $this->assertTrue(Hash::check('password1', $off->fresh()->password));
+    }
+
+    public function test_reset_does_not_tell_whether_the_email_exists(): void
+    {
+        User::factory()->create(['email' => 'a@example.az']);
+        $form = ['token' => 'guess', 'password' => 'brandnew1', 'password_confirmation' => 'brandnew1'];
+
+        $known = $this->postJson('/api/v1/admin/auth/reset-password', [...$form, 'email' => 'a@example.az'])->assertStatus(422)->json('errors');
+        $unknown = $this->postJson('/api/v1/admin/auth/reset-password', [...$form, 'email' => 'nobody@example.az'])->assertStatus(422)->json('errors');
+
+        $this->assertSame($known, $unknown);
+    }
+
+    public function test_an_earlier_reset_link_dies_with_a_password_change_or_deletion(): void
+    {
+        $user = User::factory()->create();
+        $link = Password::createToken($user);
+
+        $this->withToken($user->createToken('a')->plainTextToken)->putJson('/api/v1/admin/me/password', [
+            'current_password' => 'password1', 'password' => 'newpass123', 'password_confirmation' => 'newpass123',
+        ])->assertNoContent();
+
+        $this->assertFalse(Password::tokenExists($user, $link));
+
+        $other = User::factory()->create();
+        $link = Password::createToken($other);
+        app(DeleteUserAction::class)->handle(User::factory()->superAdmin()->create(), $other);
+        $other->restore();
+        $this->assertFalse(Password::tokenExists($other, $link));
     }
 
     public function test_reset_with_bad_token_fails(): void

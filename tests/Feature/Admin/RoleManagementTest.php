@@ -143,4 +143,16 @@ class RoleManagementTest extends TestCase
         $this->deleteJson("/api/v1/admin/roles/{$admin->id}")->assertForbidden();
         $this->assertSame(['orders.view', 'users.update'], $admin->fresh()->permissions->pluck('name')->sort()->values()->all());
     }
+
+    public function test_a_role_is_shown_with_its_permissions_and_people(): void
+    {
+        $this->actingAsStaff(Permission::RolesView);
+        $role = Role::create(['name' => 'Флорист', 'guard_name' => 'web']);
+        $role->syncPermissions(['orders.view']);
+        User::factory()->create()->assignRole($role);
+
+        $this->getJson("/api/v1/admin/roles/{$role->id}")->assertOk()
+            ->assertJsonPath('data.name', 'Флорист')->assertJsonPath('data.users_count', 1)
+            ->assertJsonPath('data.permissions', ['orders.view']);
+    }
 }

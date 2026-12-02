@@ -83,4 +83,29 @@ class AttributeTest extends TestCase
             ->assertJsonPath('data.1.unit', 'см')
             ->assertJsonPath('data.1.values', null);
     }
+
+    public function test_an_attribute_is_shown_ordered_and_removed_with_its_values(): void
+    {
+        $this->actingAsStaff(...self::ALL);
+        $style = Attribute::create(['name' => ['az' => 'Üslub'], 'code' => 'style', 'type' => 'select']);
+        $style->values()->create(['name' => ['az' => 'Klassik'], 'code' => 'classic', 'position' => 1]);
+        $height = Attribute::create(['name' => ['az' => 'Hündürlük'], 'code' => 'height', 'type' => 'number', 'unit' => 'sm']);
+        $other = Attribute::create(['name' => ['az' => 'Başqa'], 'code' => 'other', 'type' => 'select']);
+        $foreign = $other->values()->create(['name' => ['az' => 'X'], 'code' => 'x', 'position' => 1]);
+
+        $this->getJson("/api/v1/admin/attributes/{$style->id}")->assertOk()->assertJsonPath('data.values.0.code', 'classic');
+
+        // A value of another attribute is not taken over.
+        $this->patchJson("/api/v1/admin/attributes/{$style->id}", ['values' => [['id' => $foreign->id, 'name' => ['az' => 'Oğru']]]])
+            ->assertJsonValidationErrors('values.0.id');
+        $this->assertSame($other->id, $foreign->fresh()->attribute_id);
+
+        $this->postJson('/api/v1/admin/attributes/reorder', ['ids' => [$height->id, $other->id, $style->id]])->assertNoContent();
+        $this->getJson('/api/v1/admin/attributes')->assertJsonPath('data.*.id', [$height->id, $other->id, $style->id]);
+        $this->postJson('/api/v1/admin/attributes/reorder', ['ids' => [$style->id]])->assertJsonValidationErrors('ids');
+
+        $this->deleteJson("/api/v1/admin/attributes/{$style->id}")->assertNoContent();
+        $this->assertDatabaseMissing('attribute_values', ['code' => 'classic']);
+        $this->getJson("/api/v1/admin/attributes/{$style->id}")->assertNotFound();
+    }
 }

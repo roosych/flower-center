@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PencilIcon, RotateCcwIcon, SearchXIcon, Trash2Icon, UserCheckIcon, UserPlusIcon, UsersIcon, UserXIcon } from "lucide-react";
+import { CopyIcon, KeyRoundIcon, MailIcon, PencilIcon, RotateCcwIcon, SearchXIcon, Trash2Icon, UserCheckIcon, UserPlusIcon, UsersIcon, UserXIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import type { User } from "@/lib/api/types";
 import { dateTime, relative } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { InvitationBadge, useUserAccess } from "./user-access";
 import { UserDialog } from "./user-dialog";
 
 export function UsersScreen() {
@@ -50,12 +51,14 @@ function Users() {
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const [removing, setRemoving] = useState<User | null>(null);
   const roles = useRoleOptions();
+  const access = useUserAccess();
 
   const query = listQuery(
     {
       search: values.search,
       role: values.role,
-      is_active: values.status === "all" ? "" : values.status === "active" ? "1" : "0",
+      is_active: values.status === "active" ? "1" : values.status === "inactive" ? "0" : "",
+      invited: values.status === "invited" ? "1" : "",
       is_super_admin: values.access === "all" ? "" : "1",
       trashed: values.trashed,
     },
@@ -96,6 +99,14 @@ function Users() {
     if (user.is_super_admin && !me?.is_super_admin) return actions;
     if (can("users.update")) {
       actions.push({ label: tc("edit"), icon: PencilIcon, onSelect: () => setEditing(user) });
+      if (user.is_active && user.invitation) {
+        actions.push(
+          { label: t("resendInvite"), icon: MailIcon, onSelect: () => access.resend.mutate(user) },
+          { label: t("copyInvite"), icon: CopyIcon, onSelect: () => access.copy.mutate(user) },
+        );
+      } else if (user.is_active) {
+        actions.push({ label: t("sendReset"), icon: KeyRoundIcon, onSelect: () => access.reset.mutate(user) });
+      }
       if (!isMe) {
         actions.push(
           user.is_active
@@ -152,6 +163,7 @@ function Users() {
               { value: "all", label: t("anyStatus") },
               { value: "active", label: t("active") },
               { value: "inactive", label: t("inactive") },
+              { value: "invited", label: t("invitedOnly") },
             ]}
           />
           <FilterSelect
@@ -238,6 +250,8 @@ function Users() {
                     <TableCell>
                       {user.deleted_at ? (
                         <Badge variant="danger">{t("deletedBadge")}</Badge>
+                      ) : user.is_active && user.invitation ? (
+                        <InvitationBadge user={user} />
                       ) : user.is_active ? (
                         <Badge variant="success">{t("active")}</Badge>
                       ) : (

@@ -196,4 +196,14 @@ class CategoryTest extends TestCase
         $this->assertStringNotContainsString('gizli', $xml);
         $this->assertStringNotContainsString('bagli', $xml);
     }
+
+    public function test_a_category_is_shown_with_its_children_counted(): void
+    {
+        $this->actingAsStaff(Permission::CategoriesView);
+        $roses = Category::create(['name' => ['az' => 'Güllər']]);
+        Category::create(['name' => ['az' => 'Qırmızı'], 'parent_id' => $roses->id]);
+
+        $this->getJson("/api/v1/admin/categories/{$roses->id}")->assertOk()->assertJsonPath('data.name.az', 'Güllər')->assertJsonPath('data.children_count', 1);
+        $this->getJson('/api/v1/admin/categories/999999')->assertNotFound();
+    }
 }

@@ -131,4 +131,48 @@ class StoryTest extends TestCase
         $this->deleteJson("/api/v1/admin/stories/{$story->id}")->assertNoContent();
         $this->assertDatabaseCount('story_slides', 0);
     }
+
+    public function test_the_days_hold_when_only_one_end_is_changed(): void
+    {
+        $this->actingAsStaff(Permission::StoriesManage);
+        $story = Story::create(['title' => ['az' => 'Bayram'], 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-10']);
+
+        $this->patchJson("/api/v1/admin/stories/{$story->id}", ['starts_on' => '2026-12-20'])->assertJsonValidationErrors('ends_on');
+        $this->patchJson("/api/v1/admin/stories/{$story->id}", ['ends_on' => '2026-11-20'])->assertJsonValidationErrors('ends_on');
+        $this->patchJson("/api/v1/admin/stories/{$story->id}", ['starts_on' => '2026-12-05'])->assertOk();
+        $this->patchJson("/api/v1/admin/stories/{$story->id}", ['ends_on' => null])->assertOk();
+        $this->patchJson("/api/v1/admin/stories/{$story->id}", ['starts_on' => '2027-01-01'])->assertOk();
+    }
+
+    public function test_a_story_is_shown_ordered_and_its_slides_changed_only_through_it(): void
+    {
+        Storage::fake('public');
+        $this->actingAsStaff(Permission::StoriesManage);
+        Story::query()->delete();
+        $a = Story::create(['title' => ['az' => 'A']]);
+        $b = Story::create(['title' => ['az' => 'B']]);
+        $slide = $a->slides()->create(['title' => ['az' => 'Bir']]);
+        $slide->addMedia(UploadedFile::fake()->image('s.jpg', 400, 600))->toMediaCollection('photo');
+
+        $this->getJson("/api/v1/admin/stories/{$a->id}")->assertOk()->assertJsonPath('data.title.az', 'A')->assertJsonPath('data.slides.0.id', $slide->id);
+
+        $this->postJson('/api/v1/admin/stories/reorder', ['ids' => [$b->id, $a->id]])->assertNoContent();
+        $this->getJson('/api/v1/admin/stories')->assertJsonPath('data.*.id', [$b->id, $a->id]);
+        $this->postJson('/api/v1/admin/stories/reorder', ['ids' => [$a->id]])->assertJsonValidationErrors('ids');
+
+        // Story B's address does not reach story A's slide.
+        $this->patchJson("/api/v1/admin/stories/{$b->id}/slides/{$slide->id}", ['title' => ['az' => 'Oğru']])->assertNotFound();
+        $this->deleteJson("/api/v1/admin/stories/{$b->id}/slides/{$slide->id}/photo")->assertNotFound();
+        $this->deleteJson("/api/v1/admin/stories/{$b->id}/slides/{$slide->id}")->assertNotFound();
+        $this->postJson("/api/v1/admin/stories/{$b->id}/slides/reorder", ['ids' => [$slide->id]])->assertJsonValidationErrors('ids');
+        $this->assertSame('Bir', $slide->fresh()->getTranslation('title', 'az'));
+        $this->assertNotNull($slide->fresh()->getFirstMedia('photo'));
+
+        $this->patchJson("/api/v1/admin/stories/{$a->id}/slides/{$slide->id}", ['title' => ['az' => 'Yeni'], 'background' => '#FFAA00'])->assertOk()->assertJsonPath('data.title.az', 'Yeni');
+        $this->patchJson("/api/v1/admin/stories/{$a->id}/slides/{$slide->id}", ['background' => 'red'])->assertJsonValidationErrors('background');
+        $this->deleteJson("/api/v1/admin/stories/{$a->id}/slides/{$slide->id}/photo")->assertNoContent();
+        $this->assertNull($slide->fresh()->getFirstMedia('photo'));
+        $this->deleteJson("/api/v1/admin/stories/{$a->id}/slides/{$slide->id}")->assertNoContent();
+        $this->assertDatabaseCount('story_slides', 0);
+    }
 }

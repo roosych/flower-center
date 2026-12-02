@@ -20,6 +20,7 @@ use App\Models\PartnerPayment;
 use App\Models\PaymentMethod;
 use App\Models\PriceGroup;
 use App\Models\User;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,14 +60,14 @@ class PartnerController extends Controller
                 AllowedFilter::exact('type'),
                 AllowedFilter::exact('manager_id'),
                 AllowedFilter::callback('search', function (Builder $q, $value) {
-                    $text = trim((string) $value);
+                    $text = TextSearch::typed($value);
                     $digits = preg_replace('/\D/', '', $text);
                     $q->where(fn (Builder $w) => $w
-                        ->where('name', 'ilike', "%{$text}%")
-                        ->orWhereHas('users', fn (Builder $u) => $u->where('name', 'ilike', "%{$text}%")
+                        ->where('name', 'ilike', TextSearch::like($text))
+                        ->orWhereHas('users', fn (Builder $u) => $u->where('name', 'ilike', TextSearch::like($text))
                             ->when($digits !== '', fn ($u) => $u->orWhere('phone', 'like', "%{$digits}%")))
                         ->when($digits !== '', fn ($w) => $w->orWhere('voen', 'like', "%{$digits}%")));
-                }),
+                })->delimiter(''),
             )
             ->allowedSorts('name', 'created_at', AllowedSort::field('owed'))
             ->defaultSort('-created_at')
@@ -154,7 +155,7 @@ class PartnerController extends Controller
             ->select('orders.*')->selectRaw(Order::unpaidSql().' as unpaid')
             ->orderByRaw('due_on asc nulls last')->orderBy('delivery_date')->orderBy('id')
             ->get();
-        $payments = $partner->payments()->with(['method', 'receiver', 'shares.order:id,number'])->paginate(20);
+        $payments = $partner->payments()->with(['method', 'receiver', 'shares' => fn ($q) => $q->orderBy('id'), 'shares.order:id,number'])->paginate(20);
 
         return response()->json([
             'data' => [

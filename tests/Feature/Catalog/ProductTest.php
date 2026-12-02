@@ -173,6 +173,13 @@ class ProductTest extends TestCase
         $this->postJson("/api/v1/admin/products/{$product->id}/photos/reorder", ['ids' => [$second, $first]])->assertNoContent();
         $this->getJson("/api/v1/admin/products/{$product->id}")->assertJsonPath('data.photo.id', $second);
 
+        // Another product's photo is not touched through this one, neither in the order nor by deleting.
+        $other = Product::create(['type' => 'bouquet', 'name' => ['az' => 'Başqa'], 'category_id' => $this->roses->id, 'price' => 100]);
+        $this->postJson("/api/v1/admin/products/{$other->id}/photos/reorder", ['ids' => [$first]])->assertUnprocessable();
+        $this->deleteJson("/api/v1/admin/products/{$other->id}/photos/{$first}")->assertNotFound();
+        $this->assertCount(2, $product->fresh()->getMedia('photos'));
+        $other->forceDelete();
+
         $this->deleteJson("/api/v1/admin/products/{$product->id}/photos/{$first}")->assertNoContent();
         $this->getJson("/api/v1/admin/products/{$product->id}")->assertJsonCount(1, 'data.photos');
 
@@ -368,5 +375,25 @@ class ProductTest extends TestCase
         $product->refreshBasePrice();
 
         return $product;
+    }
+
+    public function test_ranges_hold_when_only_one_end_is_changed(): void
+    {
+        $this->actingAsStaff(...self::ALL);
+        $rose = Product::create(['type' => 'constructor', 'name' => ['az' => 'Qızılgül'], 'category_id' => $this->roses->id,
+            'stems_min' => 1, 'stems_max' => 30, 'stems_default' => 11, 'sale_percent' => 10, 'sale_starts_on' => '2026-12-01', 'sale_ends_on' => '2026-12-10']);
+        $rose->stemOptions()->create(['height' => 50, 'stem_price' => 300, 'is_default' => true]);
+
+        // The saved other end counts: no "from 50" stems with "at most 30", no sale ending before it starts.
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['stems_min' => 50])->assertJsonValidationErrors('stems_max');
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['stems_max' => 0])->assertJsonValidationErrors('stems_max');
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['sale_starts_on' => '2026-12-20'])->assertJsonValidationErrors('sale_ends_on');
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['sale_ends_on' => '2026-11-20'])->assertJsonValidationErrors('sale_ends_on');
+        $this->assertSame([1, 30, '2026-12-01'], [$rose->fresh()->stems_min, $rose->fresh()->stems_max, $rose->fresh()->sale_starts_on->toDateString()]);
+
+        // Both moved together, or one within the other: fine.
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['stems_min' => 5, 'stems_default' => 11])->assertOk();
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['sale_starts_on' => '2026-12-20', 'sale_ends_on' => '2026-12-25'])->assertOk();
+        $this->patchJson("/api/v1/admin/products/{$rose->id}", ['sale_starts_on' => null])->assertOk();
     }
 }

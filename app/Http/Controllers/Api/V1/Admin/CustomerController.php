@@ -9,6 +9,7 @@ use App\Http\Requests\Api\V1\Admin\Customers\SaveCustomerRequest;
 use App\Http\Resources\V1\ActivityResource;
 use App\Http\Resources\V1\CustomerResource;
 use App\Models\Customer;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,11 +42,11 @@ class CustomerController extends Controller
         $customers = QueryBuilder::for(Customer::query()->withStats())
             ->allowedFilters(
                 AllowedFilter::callback('search', function (Builder $q, $value) {
-                    $text = trim((string) $value);
+                    $text = TextSearch::typed($value);
                     $digits = preg_replace('/\D/', '', $text);
-                    $q->where(fn (Builder $w) => $w->where('name', 'ilike', "%{$text}%")->orWhere('email', 'ilike', "%{$text}%")
+                    $q->where(fn (Builder $w) => $w->where('name', 'ilike', TextSearch::like($text))->orWhere('email', 'ilike', TextSearch::like($text))
                         ->when(strlen($digits) >= 3, fn (Builder $w) => $w->orWhere('phone', 'like', "%{$digits}%")));
-                }),
+                })->delimiter(''),
                 AllowedFilter::callback('alert', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOL) ? $q->whereNotNull('alert') : $q->whereNull('alert')),
                 AllowedFilter::callback('orders', fn (Builder $q, $value) => $q->whereRaw(
                     "(select count(*) from orders where orders.customer_id = customers.id and orders.status <> 'cancelled') ".($value === 'repeat' ? '> 1' : '= 0'),

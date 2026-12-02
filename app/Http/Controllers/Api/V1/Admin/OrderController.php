@@ -30,6 +30,7 @@ use App\Support\DeliverySchedule;
 use App\Support\Pricing;
 use App\Support\Stock\Recipe;
 use App\Support\Stock\StockLedger;
+use App\Support\TextSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -65,17 +66,17 @@ class OrderController extends Controller
                 AllowedFilter::callback('from', fn (Builder $q, $value) => $q->whereDate('delivery_date', '>=', $value)),
                 AllowedFilter::callback('to', fn (Builder $q, $value) => $q->whereDate('delivery_date', '<=', $value)),
                 AllowedFilter::callback('search', function (Builder $q, $value) {
-                    $text = trim((string) $value);
+                    $text = TextSearch::typed($value);
                     $digits = preg_replace('/\D/', '', $text);
                     $q->where(function (Builder $w) use ($text, $digits) {
-                        $w->where('customer_name', 'ilike', "%{$text}%")->orWhere('recipient_name', 'ilike', "%{$text}%");
+                        $w->where('customer_name', 'ilike', TextSearch::like($text))->orWhere('recipient_name', 'ilike', TextSearch::like($text));
                         if ($digits !== '') {
                             $w->orWhere('number', (int) substr($digits, 0, 9))
                                 ->orWhere('customer_phone', 'like', "%{$digits}%")
                                 ->orWhere('recipient_phone', 'like', "%{$digits}%");
                         }
                     });
-                }),
+                })->delimiter(''),
                 AllowedFilter::exact('source'),
                 AllowedFilter::exact('payment_status'),
                 AllowedFilter::exact('fulfilment'),
@@ -199,7 +200,7 @@ class OrderController extends Controller
     public function customer(Request $request): JsonResponse
     {
         Gate::authorize(Permission::OrdersView->value);
-        $phone = (string) $request->query('phone', '');
+        $phone = TextSearch::typed($request->query('phone'));
         $customer = preg_match('/^\+994\d{9}$/', $phone) ? Customer::query()->withStats()->where('phone', $phone)->first() : null;
 
         return response()->json(['data' => $customer ? [
@@ -212,13 +213,13 @@ class OrderController extends Controller
     public function partners(Request $request): JsonResponse
     {
         Gate::authorize(Permission::OrdersView->value);
-        $text = trim((string) $request->query('search', ''));
+        $text = TextSearch::typed($request->query('search'));
         $digits = preg_replace('/\D/', '', $text);
-        $ids = array_filter(array_map('intval', explode(',', (string) $request->query('ids', ''))));
+        $ids = array_filter(array_map('intval', explode(',', TextSearch::typed($request->query('ids')))));
 
         $partners = Partner::query()->with(['owner', 'priceGroup'])
             ->when($ids !== [], fn (Builder $q) => $q->whereKey($ids), fn (Builder $q) => $q->where('status', PartnerStatus::Active->value))
-            ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('name', 'ilike', "%{$text}%")
+            ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('name', 'ilike', TextSearch::like($text))
                 ->when($digits !== '', fn ($w) => $w->orWhere('voen', 'like', "%{$digits}%")->orWhereHas('users', fn ($u) => $u->where('phone', 'like', "%{$digits}%")))))
             ->orderBy('name')->limit(20)->get();
 
@@ -343,12 +344,12 @@ class OrderController extends Controller
         Gate::authorize(Permission::OrdersView->value);
         // A partner's order: the products for partners, at its price.
         $partner = $request->query('partner_id') ? Partner::query()->with('priceGroup')->find((int) $request->query('partner_id')) : null;
-        $search = trim((string) $request->query('search', ''));
-        $ids = array_filter(array_map('intval', explode(',', (string) $request->query('ids', ''))));
+        $search = TextSearch::typed($request->query('search'));
+        $ids = array_filter(array_map('intval', explode(',', TextSearch::typed($request->query('ids')))));
         $products = Product::query()
             ->when($ids !== [], fn (Builder $q) => $q->whereKey($ids), fn (Builder $q) => $partner ? $q->forPartners() : $q->visible())
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->whereRaw("name->>'az' ilike ?", ["%{$search}%"])->orWhereRaw("name->>'ru' ilike ?", ["%{$search}%"])->orWhere('sku', 'ilike', "%{$search}%")))
+                ->whereRaw("name->>'az' ilike ?", [TextSearch::like($search)])->orWhereRaw("name->>'ru' ilike ?", [TextSearch::like($search)])->orWhere('sku', 'ilike', TextSearch::like($search))))
             ->when($request->query('type'), fn (Builder $q, $type) => $q->where('type', $type))
             ->with(['media', 'stemOptions', 'packagings' => fn ($q) => $q->where('is_active', true)])
             ->orderByRaw("case type when 'addon' then 1 else 0 end")->orderBy('position')
