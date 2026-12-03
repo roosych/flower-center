@@ -11,7 +11,9 @@ import { cn } from "@/lib/cn";
 export default async function ProductOverlay({ params }: PageProps<"/[locale]/product/[slug]">) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const [product, similar, t] = await Promise.all([getProduct(locale, slug), getSimilar(locale, slug), getTranslations("product")]);
+  const [product, related, t] = await Promise.all([getProduct(locale, slug), getSimilar(locale, slug), getTranslations("product")]);
+  // The mixed bouquet: the window is the builder itself — no "You may also like" under it.
+  const similar = product.mix ? [] : related;
 
   return (
     <>

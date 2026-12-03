@@ -152,7 +152,14 @@ export function MixBuilder({ product, kit, heading = "h1", service, inWindow = f
             </div>
           )}
 
-          <ul className="flex flex-col divide-y divide-line">
+          {/* In the window the list scrolls in its own block (from sm; a phone's window is the whole screen), so
+              "Your bouquet" and the button stay beside it instead of a long window. */}
+          <ul
+            className={cn(
+              "flex flex-col divide-y divide-line",
+              inWindow && "sm:-mr-2 sm:max-h-[min(60vh,560px)] sm:overflow-y-auto sm:overscroll-contain sm:pr-2 sm:[scrollbar-width:thin]",
+            )}
+          >
             {shown.map((f) => {
               const row = rows.find((r) => r.flowerId === f.id);
               const option = optionOf(f, row?.stemOptionId ?? heightOf(f));
