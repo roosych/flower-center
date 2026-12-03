@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { cn } from "@/lib/cn";
 import type { CustomerOrder } from "@/lib/types";
+import { MixCollage } from "./cart-line-photo";
 import { useDayLabel } from "./checkout/time-dialog";
 
 const STEPS = ["new", "confirmed", "ready", "delivered"] as const;
@@ -168,7 +169,9 @@ function OrderContents({ order }: { order: CustomerOrder }) {
         {order.items.map((item, i) => (
           <li key={i} className="flex gap-3 py-3">
             <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-chip">
-              {item.photo ? <Image src={item.photo} alt="" width={64} height={64} className="size-full object-cover" /> : <Flower2Icon className="size-6 text-muted" />}
+              {item.flower_photos?.length ? (
+                <MixCollage photos={item.flower_photos} px={64} />
+              ) : item.photo ? <Image src={item.photo} alt="" width={64} height={64} className="size-full object-cover" /> : <Flower2Icon className="size-6 text-muted" />}
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="line-clamp-2 text-sm leading-snug font-semibold">{item.name}</span>

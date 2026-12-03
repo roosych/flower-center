@@ -253,6 +253,7 @@ export type CustomerOrder = {
   card_text: string | null;
   /** The made bouquet, photographed before it left (from the florist); null until there is one. */
   bouquet_photo: string | null;
-  items: { name: string | null; details: string | null; quantity: number; photo: string | null }[];
+  /** `flower_photos`: a mixed bouquet's flowers (up to 4) — the line is their collage; empty for any other line. */
+  items: { name: string | null; details: string | null; quantity: number; photo: string | null; flower_photos?: string[] }[];
   payment: { method: string | null; paid: boolean };
 };

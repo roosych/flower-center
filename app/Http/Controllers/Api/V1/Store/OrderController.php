@@ -12,6 +12,7 @@ use App\Http\Requests\Api\V1\Orders\CheckoutRequest;
 use App\Http\Requests\Api\V1\Orders\OrderRules;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
 use App\Support\Storefront;
 use App\Support\Translations;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,9 @@ class OrderController extends Controller
             ->with(['items.product.media', 'paymentMethod', 'media'])->firstOrFail();
         $locale = Storefront::locale($request->query('locale'))->value;
         $delivery = $order->fulfilment === Fulfilment::Delivery;
+        // The mixed bouquet has no photo of its own: its line shows its flowers' photos as a collage, as in the cart.
+        $flowerIds = $order->items->flatMap(fn (OrderItem $item) => array_column($item->choice['flowers'] ?? [], 'product_id'))->unique();
+        $flowers = $flowerIds->isEmpty() ? collect() : Product::withTrashed()->with('media')->whereKey($flowerIds)->get()->keyBy('id');
 
         return response()->json(['data' => [
             'number' => $order->number,
@@ -96,6 +100,9 @@ class OrderController extends Controller
                 'quantity' => $item->quantity,
                 // The product's photo as it is now, else the one copied in when it was ordered.
                 'photo' => $item->product?->getFirstMedia('photos')?->getUrl('thumb') ?? $item->photo_url,
+                'flower_photos' => collect($item->choice['flowers'] ?? [])
+                    ->map(fn (array $flower) => $flowers->get($flower['product_id'] ?? 0)?->getFirstMedia('photos')?->getUrl('thumb'))
+                    ->filter()->unique()->take(4)->values()->all(),
             ])->all(),
             'payment' => [
                 'method' => $order->paymentMethod ? Translations::pick($order->paymentMethod->getTranslations('name'), $locale) : null,

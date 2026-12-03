@@ -13,7 +13,12 @@ export function CartLinePhoto({ line, px, alt = "" }: { line: CartLine; px: numb
     return line.photo ? <Image src={line.photo} alt={alt} width={px} height={px} className="size-full object-cover" /> : null;
   }
 
-  const photos = [...new Set(line.mix.flowers.map((f) => f.photo).filter((p): p is string => Boolean(p)))].slice(0, 4);
+  return <MixCollage photos={line.mix.flowers.map((f) => f.photo)} px={px} alt={alt} />;
+}
+
+/** The mixed bouquet's collage from its flowers' photos (the cart, the order page). */
+export function MixCollage({ photos: all, px, alt = "" }: { photos: (string | null | undefined)[]; px: number; alt?: string }) {
+  const photos = [...new Set(all.filter((p): p is string => Boolean(p)))].slice(0, 4);
   const cell = (src: string, className: string) => (
     <div key={src} className={cn("relative overflow-hidden", className)}>
       <Image src={src} alt="" fill sizes={`${px}px`} className="object-cover" />
